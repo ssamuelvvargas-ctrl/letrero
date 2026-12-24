@@ -27,12 +27,13 @@
       a.src = url;
       this.url = url;
       this.lista = new Promise((bien, mal) => {
-        a.addEventListener('loadedmetadata', () => { this.total = isFinite(a.duration) ? a.duration : 0; if (a.videoWidth) this.video = a; bien(); }, { once: true });
+        a.addEventListener('loadedmetadata', () => { this.total = isFinite(a.duration) ? a.duration : 0; if (a.videoWidth) { this.video = a; a.currentTime = 0.01; } bien(); }, { once: true });
         a.addEventListener('error', () => mal(new Error(video ? 'Este video no se pudo abrir aquí. Prueba con un MP4.' : 'Este archivo no se pudo abrir. Prueba con un MP3, M4A o WAV.')), { once: true });
       });
       this.lista.catch(() => {});
       a.addEventListener('durationchange', () => { if (isFinite(a.duration)) { this.total = a.duration; this.aviso(); } });
-      for (const ev of ['play', 'pause', 'ended', 'seeked']) a.addEventListener(ev, () => this.aviso(ev));
+      for (const ev of ['play', 'pause', 'ended', 'seeked', 'loadeddata']) a.addEventListener(ev, () => this.aviso(ev));
+      a.load();
     }
     get tiempo() { return this.a.currentTime; }
     get sonando() { return !this.a.paused && !this.a.ended; }

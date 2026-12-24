@@ -83,8 +83,8 @@
       vista = { W: an * u, H: al * u, hueco: { x: h.x * u, y: h.y * u, w: h.w * u, h: h.h * u, chico: h.chico, nada: h.nada } };
     }
     const f = vista, k = Math.min(r.width / f.W, r.height / f.H), dpr = Math.min(3, window.devicePixelRatio || 1);
-    lienzo.style.width = Math.floor(f.W * k) + 'px';
-    lienzo.style.height = Math.floor(f.H * k) + 'px';
+    lienzo.style.width = Math.floor(f.W * k + 0.01) + 'px';
+    lienzo.style.height = Math.floor(f.H * k + 0.01) + 'px';
     const S = grabando ? p.calidad / 1080 : Math.min(1, Math.ceil(k * dpr * 50) / 50);
     const w = Math.round(f.W * S), h = Math.round(f.H * S);
     if (lienzo.width !== w || lienzo.height !== h) { lienzo.width = w; lienzo.height = h; }
@@ -281,7 +281,10 @@
     const v = ev.target.dataset.v;
     if (!v || v === fuente) return;
     if (musica) musica.pausar();
-    if (v === 'spotify') { const pos = musica.tiempo, t = leeMinuto($('sp-dura').value) || 210; ponMusica(new LT.Reloj(esMuestra ? LT.demo.dura : t), Math.min(pos, t)); }
+    if (v === 'spotify') {
+      const pos = musica.tiempo, sabe = !esMuestra && !(musica instanceof LT.Reloj) && totalCancion(), t = sabe || leeMinuto($('sp-dura').value) || 210;
+      if (sabe) $('sp-dura').value = LT.reloj(sabe);        // ya se sabe cuánto dura
+      ponMusica(new LT.Reloj(esMuestra ? LT.demo.dura : t), Math.min(pos, t)); }
     else if (v === 'archivo' && !(musica instanceof LT.Archivo)) { if (esMuestra) ponMuestra(false); else { ponMusica(new LT.Reloj(totalCancion() || 210)); $('nombre-audio').textContent = 'Elige el archivo de tu canción para oírla.'; } }
     ponFuente(v);
     guarda();
@@ -369,6 +372,7 @@
     el.onloadeddata = el.onseeked = () => { sucio = true; pintaFondo(); };
     el.onloadedmetadata = () => {
       if (!el.videoWidth) return el.onerror();
+      el.currentTime = 0.01;             // para que el celular muestre el primer cuadro sin esperar el play
       quitaVideo();
       videoFondo = { el, url };
       p.fondo = 'foto';
@@ -379,6 +383,7 @@
     el.onerror = () => { el.remove(); URL.revokeObjectURL(url); aviso('Ese video no se pudo abrir aquí. Prueba con un MP4.'); listo(false); };
     el.src = url;
     document.body.append(el);
+    el.load();
   });
   const ponFoto = async (blob, sola) => {
     let img;
