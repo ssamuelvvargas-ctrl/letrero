@@ -24,7 +24,7 @@
 
   /* ---------- Guardar lo que la persona va armando ---------- */
   const estado = () => ({ v: 3, p, fuente, esMuestra, nombreAudio, activo, panel, yt: $('yt-link').value, sp: $('sp-link').value, spDura: $('sp-dura').value, total: totalCancion(), pos: musica ? musica.tiempo : 0 });
-  let relojGuardar;
+  let relojGuardar, listo = false;
   const guardaYa = () => {
     clearTimeout(relojGuardar);
     relojGuardar = 0;
@@ -32,9 +32,9 @@
     recuerdaVideo();
   };
   const guarda = () => { clearTimeout(relojGuardar); relojGuardar = setTimeout(guardaYa, 400); };
-  // el celular cierra las pestañas sin avisar: lo pendiente se guarda al salir
-  document.addEventListener('visibilitychange', () => { if (document.hidden && relojGuardar) guardaYa(); });
-  addEventListener('pagehide', () => { if (relojGuardar) guardaYa(); });
+  // el celular cierra las pestañas sin avisar: al salir se guarda todo, también por dónde iba la canción
+  document.addEventListener('visibilitychange', () => { if (document.hidden && listo) guardaYa(); });
+  addEventListener('pagehide', () => { if (listo) guardaYa(); });
   /* La letra ya cuadrada de cada video de YouTube y de cada archivo, para no tener que hacerlo dos veces. */
   let cambiando = false;     // ya suena otra canción, pero su letra todavía no llega
   const cuadradas = () => { try { return JSON.parse(localStorage.getItem('letrero:videos')) || {}; } catch { return {}; } };
@@ -91,7 +91,7 @@
     if (quieta) {
       // en pausa se muestra la línea ya completa, no a medio entrar
       const l = preparado(desde).lineas, k = Math.max(0, LT.buscar(l, Math.max(t, desde))), x = l[k];
-      t = ens == null ? Math.max(t, x.t + Math.min(1.1, (x.fin - x.t) * 0.6)) : Math.min(x.t + ens, x.fin - 0.02);
+      t = ens == null ? Math.max(t, x.t + Math.min(Math.max(1.1, x.voz * 0.85), (x.fin - x.t) * 0.9)) : Math.min(x.t + ens, x.fin - 0.02);
     }
     LT.cuadro(c, lienzo, { ...f, S: lienzo.width / f.W, t: Math.max(t, desde), p, listo: preparado(desde), foto, fotoId: 'f' + fotoId, video: videoActual(), junta: !!f.hueco, version, total: totalCancion(), nivel: m ? m.nivel() : 0, espectro: m && m.espectro ? m.espectro() : null });
   };
@@ -249,7 +249,7 @@
     if (musica && musica !== m) musica.cerrar();
     musica = m;
     const mia = ++vuelta;
-    m.aviso = ev => { if (ev === 'ended' && !grabando) saltarAlInicio(); if (musica === m && !ev) { preparados = {}; marcas(); } sucio = true; botonPlay(); };
+    m.aviso = ev => { if (ev === 'pause') guarda(); if (ev === 'ended' && !grabando) saltarAlInicio(); if (musica === m && !ev) { preparados = {}; marcas(); } sucio = true; botonPlay(); };
     m.falla = e => aviso(e.message, 9000);
     await m.lista;
     if (mia !== vuelta) return false;
@@ -1212,6 +1212,7 @@
     irA(e && e.panel && $('p-' + e.panel) ? e.panel : 'estilos');
     ajustar();
     requestAnimationFrame(ciclo);
+    listo = true;
     const ro = new ResizeObserver(() => { ajustar(); ponColores(); });
     ro.observe($('escena'));
     if (!esMuestra && fuente === 'youtube' && location.protocol !== 'file:' && LT.idYouTube($('yt-link').value)) cargaYt(e.pos || p.inicio);

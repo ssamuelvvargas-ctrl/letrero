@@ -180,6 +180,11 @@
               this.total = this.p.getDuration() || this.total;
               this.base = this.p.getCurrentTime();
               this.marca = performance.now();
+              if (ev.data === 1 && this.pend != null) {
+                const t = this.pend;
+                this.pend = null;
+                if (Math.abs(this.base - t) > 1) this.ir(t);
+              }
               this.aviso(ev.data === 1 ? 'play' : ev.data === 0 ? 'ended' : 'pause');
             },
             // en muchos celulares el primer toque tiene que ser sobre el video
@@ -193,6 +198,7 @@
     /* YouTube solo dice la hora cada tanto; en medio la llevamos nosotros. */
     get tiempo() {
       if (!this.vivo) return this.base;
+      if (this.pend != null) return this.pend;
       const r = this.p.getCurrentTime(), ya = performance.now();
       if (this.est !== 1) return r;
       const mia = this.base + (ya - this.marca) / 1000;
@@ -215,12 +221,21 @@
     get sonando() { return this.est === 1; }
     async reproducir() {
       if (!this.vivo) return;
+      if (this.pend != null) this.p.seekTo(this.pend, true);
       this.p.playVideo();
       clearTimeout(this.espera);
       this.espera = setTimeout(() => { if (this.vivo && (this.est === -1 || this.est === 5) && this.falla) this.falla(new Error('Toca el video para que empiece. Después ya puedes usar los botones de aquí.')); }, 2200);
     }
     pausar() { if (this.vivo) this.p.pauseVideo(); }
-    ir(t) { if (this.vivo) { this.p.seekTo(t, true); this.base = t; this.marca = performance.now(); this.ultima = undefined; } }
+    ir(t) {
+      if (!this.vivo) return;
+      // si el video no ha empezado o ya terminó, moverlo lo pone a sonar solo: se guarda el momento para cuando le den play
+      if (this.est === -1 || this.est === 5 || this.est === 0) { this.pend = t; return; }
+      this.p.seekTo(t, true);
+      this.base = t;
+      this.marca = performance.now();
+      this.ultima = undefined;
+    }
     cerrar() { this.aviso = () => {}; this.vivo = false; try { this.p.destroy(); } catch { /* ya no estaba */ } }
   };
 
