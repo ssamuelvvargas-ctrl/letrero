@@ -387,7 +387,7 @@
     fondoVivo(c, e);
     const nada = e.hueco && e.hueco.nada, { r, K } = nada ? {} : acomoda(c, e, lineas);
     // qué partes tapan las tarjetas cuando suena la línea n: así la luna o un carro salen donde se vean
-    base.ocupa = n => { if (nada) return []; if (!e.libre) return [{ x: W / 2, y: Al / 2, w: 64 * U, h: Al * 0.7 }]; const k = Math.max(0, lineas.findIndex(l => l.n === n)); return r.filter((a, j) => j <= k + 1 && a.fin > k); };
+    base.ocupa = n => { if (nada) return []; if (!e.libre) return [{ x: W / 2, y: Al / 2, w: 64 * U, h: Al * 0.7 }]; const k = Math.max(0, lineas.findIndex(l => l.n === n)); return r.filter((a, j) => j <= k + 1 && a.fin > k).flatMap(a => [a, ...a.ic]); };
     detras(c);
     if (nada) return;       // el campo es tan chico que solo cabe el video
     const pintaUna = (n, x, y, z, alfa) => {
