@@ -1,0 +1,390 @@
+'use strict';
+/* Letrero: varias tarjetas distintas en una misma pantalla, sobre una imagen, un video o un color.
+   Cada línea es una tarjeta; las últimas quedan a la vista y se reparten sin taparse. */
+(() => {
+  const LT = Letrero;
+  const { U, lim, mezcla, sale, rebote, suave, azar, elige, caja, pieza, pon, capa, tipo, sombra, sinSombra } = LT;
+  const H = LT.hacer, TAU = Math.PI * 2;
+
+  /* ---------- Tres estilos que solo existen como tarjeta ---------- */
+  const varia = (e, n, lista) => (e.fam ? e.letra() : (([fam, peso]) => ({ fam, peso }))(elige(lista, n + 5, 3, 1)));
+  const FUERTES = [['figtree', 700], ['caveat', 700], ['alfa', 400], ['titan', 400], ['abril', 400], ['elite', 400], ['lobster', 400], ['anton', 400]];
+  const numero = l => String(Math.max(0, l.n) + 1).padStart(2, '0');
+
+  const hacerMarco = (c, e, l) => {
+    const P = e.pal, luz = P.luces[(l.n + P.luces.length) % P.luces.length], f = varia(e, l.n, FUERTES), pad = 3.6 * U, cab = 6 * U;
+    const q = LT.cuadrar(c, l.texto, { ...f, ancho: 62 * U, alto: 34 * U, max: 7.8 * U * e.k, min: 3 * U, alt: 1.16 }), w = Math.max(44 * U, q.ancho + 2 * pad), h = cab + q.alto + pad * 1.5;
+    const p = pieza(`marco|${P.nombre}|${l.n}|${l.texto}|${e.marca}`, e.S, w, h, g => {
+      sombra(g, e.S, luz, 4.2 * U);
+      g.fillStyle = luz;
+      caja(g, 0, 0, w, h, 0.9 * U); g.fill();
+      sombra(g, e.S, luz, 1.6 * U);
+      caja(g, 0, 0, w, h, 0.9 * U); g.fill();
+      sinSombra(g);
+      g.fillStyle = P.fondo;
+      caja(g, 0.55 * U, 0.55 * U, w - 1.1 * U, h - 1.1 * U, 0.6 * U); g.fill();
+      g.fillStyle = g.strokeStyle = luz;
+      g.textBaseline = 'middle';
+      g.font = tipo(2.5 * U, 'mono', 700);
+      g.fillText(l.intro ? 'canción' : 'letra_' + numero(l), pad * 0.7, 3.3 * U);
+      g.lineWidth = 0.3 * U;
+      for (const k of [0, 1]) { g.beginPath(); g.arc(w - (2.6 + k * 2.6) * U, 3.2 * U, 0.85 * U, 0, TAU); g.stroke(); }
+      g.font = tipo(q.tam, f.fam, f.peso);
+      g.fillStyle = '#fff';
+      sombra(g, e.S, luz, 1.5 * U);
+      q.filas.forEach((r, k) => g.fillText(r, pad, cab + q.tam * 1.16 * (k + 0.5)));
+      sinSombra(g);
+    }, 8 * U);
+    return { p, w, h };
+  };
+
+  const hacerClasica = (c, e, l) => {
+    const P = e.pal, f = varia(e, l.n + 40, FUERTES), pad = 3.4 * U, cab = 5.2 * U;
+    const q = LT.cuadrar(c, l.texto, { ...f, ancho: 62 * U, alto: 36 * U, max: 8 * U * e.k, min: 3 * U, alt: 1.14 }), w = Math.max(46 * U, q.ancho + 2 * pad), h = cab + q.alto + pad * 1.7;
+    const p = pieza(`clasica|${P.nombre}|${l.n}|${l.texto}|${e.marca}`, e.S, w, h, g => {
+      g.fillStyle = P.sombra;
+      g.fillRect(1.1 * U, 1.1 * U, w, h);
+      g.fillStyle = P.borde;
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = P.papel;
+      g.fillRect(0.45 * U, 0.45 * U, w - 0.9 * U, h - 0.9 * U);
+      g.fillStyle = P.borde;
+      g.fillRect(0, cab, w, 0.4 * U);
+      for (let k = 0; k < 3; k++) { g.fillRect(6 * U, (1.7 + k * 0.95) * U, w / 2 - 14 * U, 0.22 * U); g.fillRect(w / 2 + 8 * U, (1.7 + k * 0.95) * U, w / 2 - 10 * U, 0.22 * U); }
+      g.strokeStyle = P.borde;
+      g.lineWidth = 0.4 * U;
+      g.strokeRect(2 * U, 1.5 * U, 2.3 * U, 2.3 * U);
+      g.textBaseline = 'middle';
+      g.textAlign = 'center';
+      g.font = tipo(2.5 * U, 'figtree', 700);
+      g.fillText(l.intro ? 'Canción' : 'Letra ' + numero(l), w / 2, cab / 2 + 0.3 * U);
+      g.textAlign = 'left';
+      g.fillStyle = P.tinta;
+      g.font = tipo(q.tam, f.fam, f.peso);
+      q.filas.forEach((r, k) => g.fillText(r, pad, cab + pad * 0.85 + q.tam * 1.14 * (k + 0.5)));
+    }, 2 * U);
+    return { p, w, h };
+  };
+
+  const hacerBrillo = (c, e, l) => {
+    const P = e.pal, luz = P.luces[(l.n + P.luces.length) % P.luces.length], f = varia(e, l.n + 80, [['figtree', 700], ['titan', 400], ['lobster', 400], ['caveat', 700], ['bungee', 400]]);
+    const q = LT.cuadrar(c, l.texto, { ...f, ancho: 70 * U, alto: 40 * U, max: 10 * U * e.k, min: 3.4 * U, alt: 1.14 }), w = q.ancho + 3 * U, h = q.alto + 2 * U;
+    const p = pieza(`brillo|${P.nombre}|${l.n}|${l.texto}|${e.marca}`, e.S, w, h, g => {
+      g.font = tipo(q.tam, f.fam, f.peso);
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineJoin = 'round';
+      const cada = que => q.filas.forEach((r, k) => que(r, w / 2, U + q.tam * 1.14 * (k + 0.5)));
+      sombra(g, e.S, 'rgba(0,0,0,.75)', 1.6 * U, 0.5 * U, 0.7 * U);
+      g.strokeStyle = luz;
+      g.lineWidth = q.tam * 0.16;
+      cada((r, x, y) => g.strokeText(r, x, y));
+      sombra(g, e.S, luz, 2.2 * U);
+      cada((r, x, y) => g.strokeText(r, x, y));
+      sinSombra(g);
+      // un filo oscuro entre la luz y la letra, para que se lea también sobre claro
+      g.strokeStyle = 'rgba(0,0,0,.62)';
+      g.lineWidth = q.tam * 0.075;
+      cada((r, x, y) => g.strokeText(r, x, y));
+      g.fillStyle = P.tinta;
+      cada((r, x, y) => g.fillText(r, x, y));
+    }, 5 * U);
+    return { p, w, h };
+  };
+
+  const LUCES = [
+    { nombre: 'Variados', luces: ['#19E3FF', '#FF2FD0', '#8CFF4F', '#FFC22E', '#A77BFF'] },
+    { nombre: 'Celeste', luces: ['#19E3FF'] }, { nombre: 'Rosa', luces: ['#FF2FD0'] }, { nombre: 'Verde', luces: ['#5CFF7A'] }
+  ];
+  Object.assign(LT.estilos, {
+    marco: { nombre: 'Tarjeta brillante', suelto: true, paletas: LUCES.map(x => ({ ...x, fondo: 'rgba(9,8,20,.94)' })) },
+    clasica: {
+      nombre: 'Ventana en blanco', suelto: true,
+      paletas: [
+        { nombre: 'Blanca', papel: '#fff', borde: '#000', tinta: '#000', sombra: '#000' }, { nombre: 'Amarilla', papel: '#FFE94A', borde: '#000', tinta: '#000', sombra: '#000' },
+        { nombre: 'Rosada', papel: '#FFC1DC', borde: '#4A0626', tinta: '#4A0626', sombra: '#4A0626' }, { nombre: 'Negra', papel: '#101014', borde: '#fff', tinta: '#fff', sombra: 'rgba(0,0,0,.6)' }
+      ]
+    },
+    brillo: { nombre: 'Texto con brillo', suelto: true, paletas: LUCES.map(x => ({ ...x, tinta: '#fff' })) }
+  });
+
+  /* Panel de luces pequeño */
+  const hacerPanel = (c, e, l) => {
+    const P = e.pal, C = 1.18 * U, max = 58, texto = l.texto.toLocaleUpperCase('es'), r = H.partirPuntos(texto, 8, 'silk', 400, max - 4, true);
+    const lineas = r.filas.map(t => H.puntos(t, 8, 'silk', 400)), cols = Math.max(30, Math.max(...lineas.map(q => q.w)) + 6), fils = lineas.length * 11 + 4, w = cols * C + 2.4 * U, h = fils * C + 2.4 * U;
+    const p = pieza(`panel|${P.nombre}|${l.n}|${l.texto}|${e.marca}`, e.S, w, h, g => {
+      sombra(g, e.S, 'rgba(0,0,0,.5)', 2.4 * U, 0, 0.9 * U);
+      g.fillStyle = '#26262B'; caja(g, 0, 0, w, h, 1.4 * U); g.fill();
+      sinSombra(g);
+      g.fillStyle = P.tablero; caja(g, 0.7 * U, 0.7 * U, w - 1.4 * U, h - 1.4 * U, 0.8 * U); g.fill();
+      const punto = (x, y, radio) => { const a = 1.2 * U + (x + 0.5) * C, b = 1.2 * U + (y + 0.5) * C; g.moveTo(a + radio, b); g.arc(a, b, radio, 0, TAU); };
+      g.fillStyle = P.apagado; g.beginPath();
+      for (let y = 0; y < fils; y++) for (let x = 0; x < cols; x++) punto(x, y, C * 0.34);
+      g.fill();
+      lineas.forEach((q, k) => { g.fillStyle = P.luces[(k + l.n + P.luces.length) % P.luces.length]; g.beginPath(); for (const [x, y] of q.p) punto(x - q.x0 + Math.floor((cols - q.w) / 2), y + k * 11 + 1, C * 0.45); g.fill(); });
+    }, 4 * U);
+    return { p, w, h };
+  };
+
+  /* ---------- Cómo se mide y se pinta cada estilo como tarjeta ---------- */
+  const simple = (hace, entra) => ({
+    mide: (c, e, l) => hace(c, e, l),
+    pinta(c, e, l, o) { const v = hace(c, e, l); entra ? entra(c, v, o, e, l) : pon(c, v.p, 0, 0, 0, mezcla(0.72, 1, rebote(o.s / 0.3)), lim(o.s / 0.1)); }
+  });
+  const caja2 = (e, w, h, mas) => ({ ...e, W: w * U, H: h * U, marca: e.marca + '|' + w + 'x' + h, ...mas });
+  const objetos = LT.objetos = {
+    marco: simple(hacerMarco),
+    clasica: simple(hacerClasica, (c, v, o) => pon(c, v.p, 0, 0, 0, mezcla(0.86, 1, sale(o.s / 0.12)), lim(o.s / 0.05))),
+    brillo: simple(hacerBrillo, (c, v, o, e) => pon(c, v.p, 0, Math.sin(e.t * 1.6 + v.w) * 0.5 * U, 0, mezcla(1.35, 1, sale(o.s / 0.2)), lim(o.s / 0.12))),
+    ventana: simple(H.ventana, (c, v, o) => pon(c, v.p, 0, 0, 0, mezcla(0.9, 1, sale(o.s / 0.11)), lim(o.s / 0.05))),
+    notas: simple((c, e, l) => ({ p: H.nota(c, e, l, 46 * U), w: 46 * U, h: 46 * U }), (c, v, o) => { const k = sale(o.s / 0.2); pon(c, v.p, 0, 0, (1 - k) * 0.35, mezcla(1.6, 1, k), lim(o.s / 0.07)); }),
+    terminal: {
+      mide: (c, e, l) => H.terminal(c, e, l, 0, 0, 1, 'medir'),
+      pinta: (c, e, l, o) => H.terminal(c, e, l, 0, o.s, o.voz, { x: 0, y: 0 })
+    },
+    chat: simple((c, e, l) => H.globo(c, e, l, ((l.n % 2) + 2) % 2 === 1)),
+    avisos: simple((c, e, l) => H.aviso(c, e, l, 72 * U)),
+    recibo: {
+      mide: (c, e, l) => H.tiquete(c, e, l),
+      pinta(c, e, l, o) {
+        const v = H.tiquete(c, e, l), k = Math.floor(sale(o.s / 0.36) * 14) / 14, B = 5 * U;
+        c.save(); c.beginPath(); c.rect(-v.w / 2 - B, -v.h / 2 - B, v.w + 2 * B, (v.h + 2 * B) * k); c.clip(); pon(c, v.p, 0, 0); c.restore();
+      }
+    },
+    periodico: {
+      mide: () => ({ w: 124 * U * 0.62, h: 91 * U * 0.62 }),
+      pinta(c, e, l, o) { const k = sale(o.s / 0.5); pon(c, H.pagina(c, caja2(e, 178, 100), l), 0, 0, (1 - k) * TAU * 1.5, mezcla(0.05, 1, k) * 0.62, lim(o.s / 0.05)); }
+    },
+    recortes: {
+      mide(c, e, l) { const q = H.recortes(c, caja2(e, 82, 66), l), xs = q.map(v => v.x), ys = q.map(v => v.y), t = q[0] ? q[0].tam : U; return { w: Math.max(...xs) - Math.min(...xs) + t * 1.4, h: Math.max(...ys) - Math.min(...ys) + t * 1.5 }; },
+      pinta(c, e, l, o) {
+        const q = H.recortes(c, caja2(e, 82, 66), l), fin = Math.min(o.voz * 0.8, q.length * 0.07 + 0.2);
+        c.translate(-41 * U, -33 * U);
+        q.forEach((v, k) => { const d = o.s - 0.02 - fin * k / q.length; if (d > 0) H.recorte(c, v, mezcla(1.7, 1, sale(d / 0.13)), 0, 0, (1 - sale(d / 0.13)) * 0.4); });
+      }
+    },
+    karaoke: {
+      mide(c, e, l) { const q = H.karaoke(c, caja2(e, 86, 100), l.texto, 11 * U * e.k, 42 * U, l.n); return { w: q.ancho + 4 * U, h: q.alto + 2 * U }; },
+      pinta(c, e, l, o) { H.escribeKaraoke(c, e.pal, H.karaoke(c, caja2(e, 86, 100), l.texto, 11 * U * e.k, 42 * U, l.n), 0, 0, lim(o.s / o.voz), lim(o.s / 0.08), mezcla(0.9, 1, sale(o.s / 0.18))); }
+    },
+    neon: {
+      mide(c, e, l) { const q = H.neon(c, caja2(e, 98, 90, { libre: true }), l); return { w: q.ancho + 13 * U, h: q.alto + 12 * U + (((l.n % 3) + 3) % 3 === 2 ? 14 * U : 0) }; },
+      pinta(c, e, l, o) {
+        const f = caja2(e, 98, 90, { libre: true }), q = H.neon(c, f, l), w = q.ancho + 13 * U, h = q.alto + 11 * U;
+        // un vidrio oscuro detrás, para que el tubo se lea sobre cualquier imagen
+        c.fillStyle = 'rgba(12,6,18,.62)';
+        c.globalAlpha *= lim(o.s / 0.1);
+        caja(c, -w / 2, -h / 2, w, h, 5.4 * U); c.fill();
+        c.globalAlpha = 1;
+        H.pintaNeon(c, { ...f, W: w * 2, H: h * 2, vidrio: true }, l, q, 0, 0, o.s, o.voz);
+      }
+    },
+    led: simple(hacerPanel, (c, v, o) => {
+      const k = lim(o.s / 0.35);
+      c.save(); c.beginPath(); c.rect(-v.w, -v.h, v.w * 2, v.h * (0.5 + k) + (k === 1 ? v.h : 0)); c.clip(); pon(c, v.p, 0, 0, 0, 1, lim(o.s / 0.06)); c.restore();
+    }),
+    gigante: {
+      mide(c, e, l) { const q = H.gigante(c, caja2(e, 80, 66), l), ys = q.palabras.map(v => v.y), hs = q.palabras.map(v => v.h * (1.1 + v.aire)); return { w: 76 * U, h: Math.max(...ys) - Math.min(...ys.map((y, k) => y - hs[k])) + 5 * U, y0: Math.min(...ys.map((y, k) => y - hs[k])) }; },
+      pinta(c, e, l, o) {
+        const f = caja2(e, 80, 66), q = H.gigante(c, f, l), m = this.mide(c, e, l), P = e.pal, [fondo, tinta] = P.pares[(l.n + P.pares.length) % P.pares.length], k = sale(o.s / 0.16);
+        c.save();
+        c.beginPath(); c.rect(-m.w / 2, -m.h / 2, m.w * k, m.h); c.clip();
+        c.fillStyle = fondo; c.fillRect(-m.w / 2, -m.h / 2, m.w, m.h);
+        c.translate(-40 * U, -m.h / 2 - m.y0 + 2 * U);
+        H.pintaGigante(c, f, q, o.s, o.voz, 80 * U, -1, fondo, tinta);
+        c.restore();
+      }
+    }
+  };
+
+  /* ---------- El fondo ---------- */
+  LT.colores = [
+    { nombre: 'Verde', t: ['#0D4F27', '#35A853', '#07301A'] }, { nombre: 'Azul', t: ['#0A2A78', '#2F6BFF', '#061640'] }, { nombre: 'Vino', t: ['#5A0A2E', '#D02466', '#2A0416'] },
+    { nombre: 'Naranja', t: ['#A83206', '#FF8A2B', '#5A1702'] }, { nombre: 'Negro', t: ['#101014', '#34343F', '#000'] }
+  ];
+  const medida = f => ({ w: f.videoWidth || f.width, h: f.videoHeight || f.height });
+  const cubre = (g, f, w, h) => { const m = medida(f), r = Math.max(w / m.w, h / m.h); g.drawImage(f, (w - m.w * r) / 2, (h - m.h * r) / 2, m.w * r, m.h * r); };
+  /* Oscurece un poco arriba y abajo para que se lean el título y el usuario. */
+  const velo = (g, W, Al) => { g.fillStyle = LT.degradado(g, 0, 0, 0, Al, [0, 'rgba(0,0,0,.34)'], [0.16, 'rgba(0,0,0,.05)'], [0.74, 'rgba(0,0,0,.05)'], [1, 'rgba(0,0,0,.42)']); g.fillRect(0, 0, W, Al); };
+  let chico, medio, grande, manchas;
+  const fondoVivo = (c, e) => {
+    const { W, H: Al, t } = e;
+    c.imageSmoothingEnabled = true;
+    if (e.video && e.video.videoWidth && e.video.readyState >= 2) {
+      // el video completo al centro y, si no llena, él mismo difuminado a los lados
+      const f = e.video, m = medida(f), forma = (m.w / m.h) / (W / Al);
+      if (forma > 0.78 && forma < 1.28) cubre(c, f, W, Al);
+      else {
+        chico = chico || LT.lienzo(1, 1); medio = medio || LT.lienzo(1, 1); grande = grande || LT.lienzo(1, 1);
+        const a = Math.ceil(W / 26), b = Math.ceil(Al / 26);
+        if (chico.width !== a || chico.height !== b) { chico.width = a; chico.height = b; medio.width = Math.ceil(a / 1.8); medio.height = Math.ceil(b / 1.8); grande.width = a * 3; grande.height = b * 3; }
+        cubre(chico.getContext('2d'), f, a, b);
+        medio.getContext('2d').drawImage(chico, 0, 0, medio.width, medio.height);
+        grande.getContext('2d').drawImage(medio, 0, 0, grande.width, grande.height);
+        c.imageSmoothingQuality = 'high';
+        c.drawImage(grande, -W * 0.03, -Al * 0.03, W * 1.06, Al * 1.06);
+        c.fillStyle = 'rgba(0,0,0,.25)';
+        c.fillRect(0, 0, W, Al);
+        const r = Math.min(W / m.w, Al / m.h);
+        c.drawImage(f, (W - m.w * r) / 2, (Al - m.h * r) / 2, m.w * r, m.h * r);
+      }
+      velo(c, W, Al);
+    } else if (e.foto) {
+      const z = 1.03 + 0.03 * Math.sin(t * 0.13), cv = capa('mezcla-foto', e.fotoId + (e.hueco ? '|h' : ''), e, g => {
+        const m = medida(e.foto), forma = (m.w / m.h) / (W / Al), entera = !e.hueco && (forma <= 0.72 || forma >= 1.4);
+        if (!e.hueco && !entera) LT.fondo(g, e, () => {});
+        else {
+          // los bordes de la imagen se funden con lo difuminado
+          const r = Math.min(W / m.w, Al / m.h), w = m.w * r, h = m.h * r, k = LT.lienzo(W * e.S, Al * e.S), q = k.getContext('2d');
+          q.scale(e.S, e.S);
+          LT.fondo(q, { ...e, foto: e.foto }, () => {});
+          q.globalCompositeOperation = 'destination-in';
+          const lado = h >= Al - 1, d = lado ? LT.degradado(q, (W - w) / 2, 0, (W + w) / 2, 0, [0, 'rgba(0,0,0,0)'], [0.16, '#000'], [0.84, '#000'], [1, 'rgba(0,0,0,0)']) : LT.degradado(q, 0, (Al - h) / 2, 0, (Al + h) / 2, [0, 'rgba(0,0,0,0)'], [0.14, '#000'], [0.86, '#000'], [1, 'rgba(0,0,0,0)']);
+          q.fillStyle = d;
+          q.fillRect(0, 0, W, Al);
+          // con un video en medio, la imagen va toda difuminada alrededor
+          let b = LT.lienzo(W / 16, Al / 16);
+          cubre(b.getContext('2d'), e.foto, b.width, b.height);
+          // encoger y volver a agrandar de a poco: queda difuminado parejo, sin escalones
+          for (const paso of [40, 26, 14, 7, 3.5]) { const x = LT.lienzo(W / paso, Al / paso), y = x.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(b, 0, 0, x.width, x.height); b = x; }
+          g.imageSmoothingQuality = 'high';
+          g.drawImage(b, -W * 0.03, -Al * 0.03, W * 1.06, Al * 1.06);
+          g.fillStyle = 'rgba(0,0,0,.16)';
+          g.fillRect(0, 0, W, Al);
+          if (entera) g.drawImage(k, 0, 0, W, Al);
+        }
+        velo(g, W, Al);
+      });
+      c.drawImage(cv, W / 2 - W * z / 2, Al / 2 - Al * z / 2, W * z, Al * z);
+    } else {
+      // las manchas de color se pintan en pequeño y se agrandan: se ve igual y cuesta mucho menos
+      const q = LT.colores[e.p.color % LT.colores.length].t, R = Math.max(W, Al), w = Math.ceil(W / 14), h = Math.ceil(Al / 14);
+      manchas = manchas || LT.lienzo(1, 1);
+      if (manchas.width !== w || manchas.height !== h) { manchas.width = w; manchas.height = h; }
+      const gg = manchas.getContext('2d');
+      gg.setTransform(w / W, 0, 0, h / Al, 0, 0);
+      gg.globalAlpha = 1;
+      gg.fillStyle = q[0];
+      gg.fillRect(0, 0, W, Al);
+      [[0.5, 0.45, 0.62, q[1], 0.85], [0.1, 0.95, 0.5, q[2], 0.9], [0.95, 0.05, 0.45, q[2], 0.8]].forEach(([x, y, r, color, a], k) => {
+        const cx = W * (x + 0.05 * Math.sin(t * 0.21 + k * 2)), cy = Al * (y + 0.04 * Math.cos(t * 0.17 + k)), g = gg.createRadialGradient(cx, cy, 0, cx, cy, R * r);
+        g.addColorStop(0, color); g.addColorStop(1, 'rgba(0,0,0,0)');
+        gg.globalAlpha = a; gg.fillStyle = g; gg.fillRect(0, 0, W, Al);
+      });
+      gg.globalAlpha = 1;
+      velo(gg, W, Al);
+      c.imageSmoothingQuality = 'medium';
+      c.drawImage(manchas, 0, 0, W, Al);
+    }
+  };
+
+  /* ---------- Dónde va cada tarjeta ---------- */
+  const acomodos = new Map();
+  const encima = (a, b) => Math.max(0, Math.min(a.x + a.w / 2, b.x + b.w / 2) - Math.max(a.x - a.w / 2, b.x - b.w / 2)) * Math.max(0, Math.min(a.y + a.h / 2, b.y + b.h / 2) - Math.max(a.y - a.h / 2, b.y - b.h / 2));
+  const GIRA = { notas: 0.16, recibo: 0.14, periodico: 0.18, karaoke: 0.1, brillo: 0.08, recortes: 0.08, chat: 0.06, gigante: 0.06 };
+  const entorno = (e, l) => {
+    const P = LT.estilos[l.id].paletas;
+    return { ...e, W: 1080, H: 1920, libre: false, foto: null, fotoId: '', pal: P[(e.p.pal[l.id] || 0) % P.length], marca: `obj|${e.p.letra}|${e.p.tamano}|${e.titulo}|${e.artista}` };
+  };
+  const acomoda = (c, e, lineas) => {
+    const u = e.hueco, clave = `${e.version}|${e.W}x${e.H}|${e.S.toFixed(3)}|${lineas.length}|${lineas[0].t}|${u ? [u.x, u.y, u.w, u.h].map(Math.round) : ''}|${e.arriba}|${e.abajo}|${e.p.lugar}|${lineas.map(l => l.id).join()}`;
+    if (acomodos.has(clave)) return acomodos.get(clave);
+    const { W, H: Al } = e, x0 = 2.6 * U, x1 = W - 2.6 * U, y0 = e.arriba, y1 = Al - e.abajo, alta = Al > W * 1.2, ancha = W > Al * 1.2;
+    const max = W * (alta ? (u ? 0.52 : 0.6) : ancha ? 0.32 : 0.5) * (e.mini ? 1.25 : 1), libre = (x1 - x0) * (y1 - y0) - (u ? (u.w + 3 * U) * (u.h + 3 * U) : 0);
+    // con el video en medio, cada tarjeta debe caber en una de las franjas libres
+    const franja = u ? Math.max(u.y - y0, y1 - u.y - u.h) - 3 * U : y1 - y0, costado = u ? Math.max(u.x - x0, x1 - u.x - u.w) - 3 * U : W;
+    const tam = lineas.map(l => {
+      LT.midiendo = true;
+      let m;
+      try { m = objetos[l.id].mide(c, entorno(e, l), l); } finally { LT.midiendo = false; }
+      let z = Math.min(1, max / m.w, (y1 - y0) * (alta ? 0.24 : 0.42) / m.h);
+      if (u) { const enFranja = Math.min(1, franja / m.h, max / m.w), enCostado = Math.min(1, costado / m.w, (y1 - y0) * 0.5 / m.h); z = Math.min(Math.max(enFranja * (franja > 12 * U ? 1 : 0), enCostado * (costado > 26 * U ? 1 : 0), 0.3), max / m.w); }
+      return { z, w: m.w * z, h: m.h * z };
+    });
+    // cuántas caben a la vez, según lo que ocupan de verdad
+    const K = lim(Math.round(libre / (tam.reduce((s, q) => s + q.w * q.h, 0) / tam.length * 1.95)), 2, 6), r = [];
+    lineas.forEach((l, n) => {
+      let { z, w, h } = tam[n];
+      const g = (azar(l.n + 9, 51) - 0.5) * 2 * (GIRA[l.id] || 0) * (e.libre ? 1 : 0.4);
+      let mejor = null;
+      for (let k = 0; k < 150; k++) {
+        // si no hay hueco limpio, se prueba un poco más pequeña
+        if (k && k % 50 === 0) { z *= 0.88; w *= 0.88; h *= 0.88; }
+        const q = (n * 11 + k) + 1, a = { w, h, z, g, x: x0 + w / 2 + ((0.5 + q * 0.7548776662) % 1) * Math.max(0, x1 - x0 - w), y: y0 + h / 2 + ((0.5 + q * 0.569840291) % 1) * Math.max(0, y1 - y0 - h) };
+        let nota = 0;
+        for (let j = 1; j < K && n - j >= 0; j++) if (r[n - j].fin > n) nota += encima(a, r[n - j]) / Math.min(w * h, r[n - j].w * r[n - j].h) * (j === 1 ? 8 : 2.2 - j * 0.3);
+        if (u) nota += encima({ ...a, w: w + 2 * U, h: h + 2 * U }, { x: u.x + u.w / 2, y: u.y + u.h / 2, w: u.w, h: u.h }) / (w * h) * 60;
+        if (!u && (e.foto || e.video)) nota += encima(a, { x: W / 2, y: Al * 0.44, w: W * 0.36, h: Al * 0.26 }) / (w * h) * 0.32;   // deja ver el centro de la imagen
+        if (!mejor || nota < mejor.nota - 1e-6) mejor = { ...a, nota };
+        if (nota < 0.001) break;
+      }
+      mejor.fin = n + K;
+      // la tarjeta vieja que queda tapada se va cuando llega la nueva
+      for (let j = 1; j < K && n - j >= 0; j++) { const v = r[n - j]; if (v.fin > n && encima(mejor, v) / (v.w * v.h) > 0.045) v.fin = n; }
+      r.push(mejor);
+    });
+    const s = { r, K };
+    acomodos.set(clave, s);
+    if (acomodos.size > 12) acomodos.delete(acomodos.keys().next().value);
+    return s;
+  };
+  LT.olvidarMezcla = () => acomodos.clear();
+
+  /* ---------- El cuadro completo ---------- */
+  LT.pintaMezcla = (c, base, lineas, i, t, detras) => {
+    const e = { ...base, t, lineas, k: base.p.tamano, fam: base.p.letra }, propia = LT.letras.find(x => x.id === base.p.letra && x.id), { W, H: Al, p } = e;
+    e.letra = (fam, peso = 400) => (propia ? { fam: propia.id, peso: propia.peso } : { fam, peso });
+    const callada = e.mini || (e.hueco && e.hueco.chico), titulo = p.verTitulo && !callada ? [p.titulo, p.artista].filter(Boolean).join(' - ') : '', firma = callada ? '' : p.firma;
+    e.arriba = (titulo ? 9 : 3) * U;
+    e.abajo = (firma ? 10.5 : 3.4) * U;
+    fondoVivo(c, e);
+    detras(c);
+    if (e.hueco && e.hueco.nada) return;       // el campo es tan chico que solo cabe el video
+    const { r, K } = acomoda(c, e, lineas), pintaUna = (n, x, y, z, alfa) => {
+      const l = lineas[n], s = Math.max(0, t - l.t);
+      if (alfa <= 0.01) return;
+      c.save();
+      c.translate(x, y);
+      c.rotate(r[n].g);
+      c.scale(z, z);
+      c.globalAlpha = alfa;
+      objetos[l.id].pinta(c, entorno(e, l), l, { s, voz: Math.max(0.3, l.voz) });
+      c.restore();
+    };
+    if (e.libre) {
+      for (let n = Math.max(0, i - K); n <= i; n++) {
+        const a = r[n];
+        if (a.fin < i) continue;
+        const sale1 = a.fin === i ? sale((t - lineas[i].t) / 0.35) : 0;
+        pintaUna(n, a.x, a.y - sale1 * 3 * U, a.z * (1 - 0.12 * sale1), 1 - sale1);
+      }
+    } else {
+      // al centro: la nueva entra abajo y empuja a las anteriores hacia arriba
+      const u = e.hueco, sube = u && u.y > Al - u.y - u.h, y0 = u && !sube ? u.y + u.h + 2 * U : e.arriba, y1 = sube ? u.y - 2 * U : Al - e.abajo, k = suave((t - lineas[i].t) / 0.32), cy = u ? (y0 + y1) / 2 : Al * 0.52;
+      const salto = n => r[n].h / 2 + r[n + 1].h / 2 + 2.4 * U, fila = [];
+      let y = cy + (i ? (1 - k) * salto(i - 1) : 0);
+      for (let n = i; n >= Math.max(0, i - 4); n--) {
+        if (n < i) y -= salto(n);
+        if (y + r[n].h / 2 < y0 - (u ? 0 : 6 * U)) break;
+        fila.push([n, y, n === i ? 1 : lim((y - r[n].h / 2 - y0 + 8 * U) / (8 * U))]);
+      }
+      // la nueva va de última para que ninguna la tape
+      fila.reverse().forEach(([n, y, alfa]) => pintaUna(n, W / 2, y, r[n].z, alfa));
+    }
+    LT.pintaTextos(c, e, titulo, firma);
+  };
+  /* El título arriba y el usuario abajo. */
+  LT.pintaTextos = (c, e, titulo, firma, sube = 5.6) => {
+    const { W, H: Al } = e;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#fff';
+    sombra(c, e.S, 'rgba(0,0,0,.9)', 1 * U, 0, 0.25 * U);
+    if (titulo) { c.font = tipo(3.1 * U, 'figtree', 700); c.fillText(LT.recorta(c, titulo, W - 8 * U), W / 2, 5 * U); }
+    if (firma) { c.font = tipo(4 * U, 'figtree', 700); c.fillText(LT.recorta(c, firma, W - 8 * U), W / 2, Al - sube * U); }
+    sinSombra(c);
+  };
+
+  /* ¿Se dibuja como tarjetas sueltas o como la escena propia del estilo? */
+  LT.esMezcla = (p, imagen) => (p.fondo === 'foto' && imagen) || p.fondo === 'color' || (p.juntos && p.estilos.length > 1);
+})();

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Letrero de canciones</title>
-<meta name="description" content="Pon la letra de tus canciones en pantalla con doce estilos, efectos y video para compartir.">
+<meta name="description" content="Pon la letra de tus canciones en pantalla, encima de una imagen o de un video tuyo, con quince estilos, efectos y video para compartir.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffcb05">
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,8 +11,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffcb05'/%3E%3Cpath d='M9 6h6v14h9v6H9z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/fuentes.css">
-<link rel="stylesheet" href="css/letrero.css">
+<link rel="stylesheet" href="css/fuentes.css?v=16db739b">
+<link rel="stylesheet" href="css/letrero.css?v=16db739b">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -31,16 +31,16 @@
     </div>
     <div class="escena" id="escena">
       <canvas id="lienzo" role="img" aria-label="La letra de la canción con el estilo elegido"></canvas>
+      <div class="pantalla-yt" id="yt" hidden><div id="yt-caja"></div></div>
       <div id="conteo" class="conteo" hidden></div>
       <div id="grabando" class="grabando" hidden><span id="grabando-t"></span><button class="b" id="parar" type="button">Detener</button></div>
     </div>
     <div class="botones">
       <button id="play" class="redondo principal" type="button" aria-label="Reproducir"><svg><use href="#i-play"/></svg></button>
       <button id="volver" class="redondo" type="button" aria-label="Volver al inicio elegido" title="Volver al inicio elegido"><svg><use href="#i-inicio"/></svg></button>
-      <button id="grande" class="redondo" type="button" aria-label="Ver en grande" title="Ver en grande"><svg><use href="#i-grande"/></svg></button>
+      <button id="grande" class="redondo" type="button" aria-label="Ver en grande" title="Ver en grande"><svg><use href="#i-grande"/></svg><span>Controles</span></button>
       <button id="ir-grabar" class="redondo rec" type="button" aria-label="Ir a grabar video" title="Grabar video"><svg><use href="#i-rec"/></svg></button>
     </div>
-    <div class="pantalla-yt" id="yt" hidden><div id="yt-caja"></div></div>
     <div class="tiempo">
       <output id="hora" for="barra">0:00</output>
       <div class="pista"><canvas id="marcas" aria-hidden="true"></canvas><input type="range" id="barra" min="0" max="100" step="0.05" value="0" aria-label="Momento de la canción"></div>
@@ -50,6 +50,7 @@
         <input id="inicio" type="text" value="0:00" autocomplete="off" aria-label="Empezar en el minuto">
         <button id="aqui" class="b" type="button">Usar este momento</button>
       </div>
+      <div class="correr" role="group" aria-label="Mover la letra"><button class="b" type="button" data-mover="-0.5">Letra −0,5</button><button class="b" type="button" data-mover="0.5">Letra +0,5</button><button class="b" type="button" data-empieza>Aquí empieza a cantar</button></div>
     </div>
     <p id="aviso" class="aviso" role="status" hidden></p>
   </section>
@@ -70,14 +71,14 @@
         <button type="button" data-v="spotify">Spotify</button>
       </div>
       <div data-fuente="archivo">
-        <label class="soltar" id="soltar"><input id="f-audio" type="file" accept="audio/*,video/mp4,.mp3,.m4a,.flac,.wav,.ogg,.aac"><strong>Elegir una canción</strong><span>MP3, M4A, WAV o FLAC. El archivo no sale de tu equipo.</span></label>
+        <label class="soltar" id="soltar"><input id="f-audio" type="file" accept="audio/*,video/*,.mp3,.m4a,.flac,.wav,.ogg,.aac"><strong>Elegir canción o video</strong><span>Si eliges un video, la letra sale encima de él. El archivo no sale de tu equipo.</span></label>
         <p id="nombre-audio" class="dato"></p>
         <p class="nota" id="nota-youtube" hidden>¿Prefieres YouTube? Úsalo en el programa local: las páginas publicadas en Claude no pueden cargar videos de otros sitios.</p>
       </div>
       <form data-fuente="youtube" id="form-yt" hidden>
         <label for="yt-link">Link del video</label>
         <div class="fila"><input id="yt-link" type="text" inputmode="url" placeholder="https://youtu.be/…" autocomplete="off"><button class="b fuerte" type="submit">Cargar</button></div>
-        <p class="nota">Si el link trae un minuto, la canción empieza ahí. El video debe quedar a la vista mientras suena.</p>
+        <p class="nota">YouTube no deja poner nada encima de su video: la letra sale alrededor. Para que salga encima, elige un video tuyo en «Mi archivo» o una imagen en Estilos.</p>
       </form>
       <div data-fuente="spotify" hidden>
         <label for="sp-link">Link de la canción en Spotify (opcional)</label>
@@ -123,6 +124,7 @@
             <output id="desfase">0 s</output>
             <button class="b" type="button" data-mover="0.1">+0,1</button><button class="b" type="button" data-mover="0.5">+0,5</button>
           </div>
+          <button class="b ancho" type="button" data-empieza>Aquí empieza a cantar</button>
           <button class="b ancho" id="calzar" type="button" disabled>Toca una línea para cuadrar la letra con ella</button>
           <ol id="lineas" class="lineas"></ol>
           <div class="fila"><button class="b" id="remarcar" type="button">Volver a marcar tiempos</button><button class="b" id="bajar-letra" type="button">Guardar letra</button></div>
@@ -139,6 +141,10 @@
       <div class="seg" id="modo-estilos" role="group" aria-label="Cuántos estilos usar">
         <button type="button" data-v="uno">Uno solo</button><button type="button" data-v="varios">Varios</button><button type="button" data-v="todos">Todos</button>
       </div>
+      <div class="cada" id="juntos" hidden>
+        <span>Cómo salen</span>
+        <div class="seg chico" role="group" aria-label="Cómo salen los estilos"><button type="button" data-v="si">Mezclados</button><button type="button" data-v="no">Por turnos</button></div>
+      </div>
       <div class="cada" id="cada" hidden>
         <span>Cambiar de estilo cada</span>
         <div class="seg chico" role="group" aria-label="Cada cuántas líneas cambia"><button type="button" data-v="1">1 línea</button><button type="button" data-v="2">2</button><button type="button" data-v="4">4</button><button type="button" data-v="8">8</button></div>
@@ -147,6 +153,20 @@
       <div class="grupo">
         <span class="rotulo" id="rotulo-lugar">Dónde sale la letra</span>
         <div class="seg" id="lugar" role="group" aria-labelledby="rotulo-lugar"><button type="button" data-v="centro">En el centro</button><button type="button" data-v="libre">En cualquier lugar</button></div>
+      </div>
+      <div class="grupo">
+        <span class="rotulo" id="rotulo-fondo">Qué va detrás</span>
+        <div class="seg" id="fondo" role="group" aria-labelledby="rotulo-fondo"><button type="button" data-v="estilo">El del estilo</button><button type="button" data-v="color">Color</button><button type="button" data-v="foto">Imagen o video</button></div>
+        <div class="colores" id="tonos" role="group" aria-label="Color de fondo" hidden></div>
+        <div id="zona-foto" class="foto" hidden>
+          <canvas id="foto-mini" width="144" height="144" hidden></canvas>
+          <div><label class="b archivo"><input id="f-foto" type="file" accept="image/*,video/*">Elegir imagen o video</label><button class="b" id="buscar-caratula" type="button">Buscar carátula</button></div>
+        </div>
+      </div>
+      <div class="grupo">
+        <label for="firma">Tu usuario, abajo (opcional)</label>
+        <input id="firma" type="text" placeholder="@tuusuario" autocomplete="off" autocapitalize="off" maxlength="40">
+        <label class="marca" id="zona-titulo"><input id="ver-titulo" type="checkbox">Mostrar el título arriba</label>
       </div>
       <div class="grupo">
         <span class="rotulo" id="rotulo-colores">Colores</span>
@@ -159,14 +179,6 @@
       <div class="grupo">
         <label for="tamano">Tamaño de la letra</label>
         <input id="tamano" type="range" min="0.7" max="1.3" step="0.05" value="1">
-      </div>
-      <div class="grupo">
-        <span class="rotulo" id="rotulo-fondo">Fondo</span>
-        <div class="seg" id="fondo" role="group" aria-labelledby="rotulo-fondo"><button type="button" data-v="estilo">El del estilo</button><button type="button" data-v="foto">Carátula o foto</button></div>
-        <div id="zona-foto" class="foto" hidden>
-          <canvas id="foto-mini" width="144" height="144" hidden></canvas>
-          <div><label class="b archivo"><input id="f-foto" type="file" accept="image/*">Elegir imagen</label><button class="b" id="buscar-caratula" type="button">Buscar carátula</button></div>
-        </div>
       </div>
     </div>
 
@@ -208,14 +220,15 @@
   </section>
 </main>
 
-<script src="js/base.js"></script>
-<script src="js/estilos-a.js"></script>
-<script src="js/estilos-b.js"></script>
-<script src="js/efectos.js"></script>
-<script src="js/motor.js"></script>
-<script src="js/musica.js"></script>
-<script src="js/grabar.js"></script>
-<script src="js/demo.js"></script>
-<script src="js/app.js"></script>
+<script src="js/base.js?v=16db739b"></script>
+<script src="js/estilos-a.js?v=16db739b"></script>
+<script src="js/estilos-b.js?v=16db739b"></script>
+<script src="js/efectos.js?v=16db739b"></script>
+<script src="js/mezcla.js?v=16db739b"></script>
+<script src="js/motor.js?v=16db739b"></script>
+<script src="js/musica.js?v=16db739b"></script>
+<script src="js/grabar.js?v=16db739b"></script>
+<script src="js/demo.js?v=16db739b"></script>
+<script src="js/app.js?v=16db739b"></script>
 </body>
 </html>

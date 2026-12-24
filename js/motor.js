@@ -4,12 +4,15 @@
   const LT = Letrero;
   const { U, lim, suave } = LT;
 
+  /* Los estilos con los que empieza la mezcla. */
+  LT.estilosMezcla = ['marco', 'clasica', 'brillo', 'ventana', 'notas', 'karaoke', 'terminal', 'chat'];
   LT.proyectoNuevo = () => ({
     titulo: '', artista: '', lineas: [],
     inicio: 0, dura: 30, desfase: 0,
-    estilos: ['ventana'], cada: 4, unico: true,
-    efectos: [], modoEfectos: 'juntos', fuerza: 1,
-    pal: {}, letra: '', tamano: 1, lugar: 'libre', fondo: 'estilo',
+    estilos: LT.estilosMezcla.slice(), cada: 4, unico: false, juntos: true,
+    efectos: ['barras', 'polvo'], modoEfectos: 'juntos', fuerza: 1,
+    pal: {}, letra: '', tamano: 1, lugar: 'libre', fondo: 'estilo', color: 0,
+    verTitulo: true, firma: '',
     formato: '9:16', calidad: 720
   });
 
@@ -37,7 +40,7 @@
     const lista = p.estilos.length ? p.estilos : ['ventana'];
     let cuenta = 0;
     r.forEach(l => {
-      const turno = lista[Math.floor(cuenta / p.cada) % lista.length];
+      const turno = lista[(p.juntos && lista.length > 1 ? cuenta : Math.floor(cuenta / p.cada)) % lista.length];
       l.id = LT.estilos[l.estilo] ? l.estilo : turno;
       if (!l.intro) cuenta++;
     });
@@ -87,11 +90,15 @@
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
     c.shadowColor = 'transparent';
-    const foto = p.fondo !== 'estilo' && o.foto ? o.foto : null;
+    const foto = p.fondo === 'foto' && o.foto ? o.foto : null;
     const base = {
       W, H, S, p, mini, nivel, foto, fotoId: foto ? o.fotoId || 'f' : '', version: o.version || 0, total: o.total || 0,
       titulo: p.titulo, artista: p.artista, libre: p.lugar !== 'centro', marca: `${p.lugar}|${p.letra}|${p.tamano}|${W}x${H}|${p.titulo}|${p.artista}`
     };
+    const junta = !!o.junta || LT.esMezcla(p, !!(foto || o.video));
+    base.espectro = o.espectro || null;
+    base.hueco = junta && o.hueco || null;       // donde va el video de YouTube: ahí no se dibuja ninguna tarjeta
+    base.video = junta && p.fondo === 'foto' && o.video || null;
     const { lineas, tramos } = listo, ahora = Math.max(0, buscar(lineas, t));
     let k = 0;
     while (k < tramos.length - 1 && tramos[k + 1].t <= t + 1e-4) k++;
@@ -118,15 +125,20 @@
       c.beginPath();
       c.rect(-4 * U, -4 * U, W + 8 * U, H + 8 * U);
       c.clip();
-      LT.estilos[tr.id].dibuja(c, entornoTramo(c, base, tr, tt));
+      if (LT.estilos[tr.id].suelto) LT.pintaMezcla(c, base, tr.lineas, Math.max(0, buscar(tr.lineas, tt)), tt, () => {});
+      else LT.estilos[tr.id].dibuja(c, entornoTramo(c, base, tr, tt));
       c.restore();
     };
-    const cambio = t - tramo.t, D = 0.36;
-    if (k > 0 && cambio < D) {
+    const cambio = t - tramo.t, D = 0.36, detras = g => {
+      for (const id of usa) if (LT.efectos[id].clase === 'detras') { g.save(); LT.efectos[id].dibuja(g, { ...base, t }, z, cv); g.restore(); }
+    };
+    if (junta) LT.pintaMezcla(c, base, lineas, ahora, t, detras);
+    else if (k > 0 && cambio < D) {
       const q = suave(cambio / D), lado = k % 4, dx = [1, 0, -1, 0][lado] * W, dy = [0, 1, 0, -1][lado] * H;
       c.save(); c.translate(-dx * q, -dy * q); pinta(tramos[k - 1], tramo.t - 0.02); c.restore();
       c.save(); c.translate(dx * (1 - q), dy * (1 - q)); pinta(tramo, t); c.restore();
     } else pinta(tramo, t);
+    if (!junta) { detras(c); if (p.firma && !mini && !LT.estilos[tramo.id].suelto) LT.pintaTextos(c, base, '', p.firma, { ventana: 11.5, chat: 13.5, led: 18 }[tramo.id]); }
     c.restore();
     // encima y final
     for (const clase of ['encima', 'final']) for (const id of usa) {

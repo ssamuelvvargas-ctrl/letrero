@@ -1,7 +1,8 @@
 'use strict';
 /* Letrero: efectos que van encima de la letra.
-   Hay tres clases:
+   Hay cuatro clases:
      camara  mueve todo el cuadro antes de dibujarlo
+     detras  va entre el fondo y la letra
      encima  dibuja cosas sobre la letra
      final   altera el cuadro ya terminado
    `z` es la fuerza (0.4 a 1.6) y e.golpes trae las líneas que acaban de empezar. */
@@ -11,6 +12,36 @@
   const TAU = Math.PI * 2;
   const ef = LT.efectos = {};
   const FIESTA = ['#FF3B5C', '#FFC93C', '#21D19F', '#3D8BFF', '#B45CFF', '#FF8A3D'];
+
+  ef.barras = {
+    nombre: 'Barras de sonido', clase: 'detras',
+    dibuja(c, e, z) {
+      const { W, H, t } = e, N = Math.max(18, Math.round(W / (3.9 * U))), a = W / N, g = e.golpes[0], golpe = g ? Math.exp(-g.s * 3) : 0, alto = Math.min(34 * U, H * 0.26) * Math.min(1.5, 0.55 + z * 0.45);
+      c.fillStyle = 'rgba(255,255,255,.26)';
+      c.beginPath();
+      for (let k = 0; k < N; k++) {
+        // con tu archivo siguen el sonido de verdad; si no, un movimiento parecido
+        const v = e.espectro ? e.espectro[Math.floor(k / N * e.espectro.length)] : lim(0.16 + 0.62 * Math.abs(Math.sin(t * (1.7 + azar(k, 81) * 2.4) + azar(k, 82) * 9) * Math.sin(t * (0.9 + azar(k, 83)) + k)) + 0.3 * golpe * azar(k, 84));
+        const h = Math.max(1.4 * U, v * alto);
+        c.rect(k * a + 0.32 * U, H - h, a - 0.64 * U, h);
+      }
+      c.fill();
+    }
+  };
+
+  ef.polvo = {
+    nombre: 'Partículas', clase: 'detras',
+    dibuja(c, e, z) {
+      const { W, H, t } = e, N = Math.round(64 * z * Math.sqrt(W * H / (1080 * 1920)));
+      c.fillStyle = '#fff';
+      for (let k = 0; k < N; k++) {
+        const p = azar(k, 91), alto = H + 6 * U, y = H + 3 * U - (azar(k, 92) * alto + t * (0.8 + p * 2.6) * U) % alto, x = (((azar(k, 93) * W + Math.sin(t * (0.25 + p * 0.4) + k) * 5 * U) % W) + W) % W, r = (0.18 + p * p * 0.5) * U;
+        c.globalAlpha = 0.35 + 0.6 * Math.abs(Math.sin(t * (0.5 + p) + k * 1.3));
+        c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+      }
+      c.globalAlpha = 1;
+    }
+  };
 
   ef.confeti = {
     nombre: 'Confeti', clase: 'encima',
@@ -279,5 +310,5 @@
     }
   };
 
-  LT.ordenEfectos = ['confeti', 'nieve', 'lluvia', 'corazones', 'brillos', 'fuegos', 'luces', 'temblor', 'latido', 'destello', 'glitch', 'vhs'];
+  LT.ordenEfectos = ['barras', 'polvo', 'confeti', 'nieve', 'lluvia', 'corazones', 'brillos', 'fuegos', 'luces', 'temblor', 'latido', 'destello', 'glitch', 'vhs'];
 })();

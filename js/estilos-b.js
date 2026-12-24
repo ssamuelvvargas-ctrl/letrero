@@ -315,6 +315,34 @@
     palabras.forEach((p, k) => { [p.a, p.b] = ts[k]; });
     return { ...q, filas, palabras, f };
   });
+  const escribeKaraoke = (c, P, q, x0, y, p, alfa, zoom) => {
+    c.save();
+    c.translate(x0, y);
+    c.scale(zoom, zoom);
+    c.globalAlpha = alfa;
+    c.font = tipo(q.tam, q.f.fam, q.f.peso);
+    c.textAlign = 'center';
+    const y0 = -q.alto / 2;
+    c.strokeStyle = P.borde;
+    c.lineWidth = q.tam * 0.26;
+    q.filas.forEach((r, k) => c.strokeText(r.r, 0, y0 + q.tam * 1.22 * (k + 0.5)));
+    c.fillStyle = P.letra;
+    q.filas.forEach((r, k) => c.fillText(r.r, 0, y0 + q.tam * 1.22 * (k + 0.5)));
+    if (p > 0) q.filas.forEach((r, k) => {
+      const ps = q.palabras.filter(w => w.fila === k);
+      let x = -r.w / 2;
+      for (const w of ps) { if (p >= w.b) x = w.x + w.w / 2; else if (p > w.a) { x = w.x - w.w / 2 + w.w * (p - w.a) / (w.b - w.a); break; } }
+      if (x <= -r.w / 2) return;
+      c.save();
+      c.beginPath();
+      c.rect(-r.w / 2 - U, y0 + q.tam * 1.22 * k, x + r.w / 2 + U, q.tam * 1.22);
+      c.clip();
+      c.fillStyle = P.canta;
+      c.fillText(r.r, 0, y0 + q.tam * 1.22 * (k + 0.5));
+      c.restore();
+    });
+    c.restore();
+  };
   estilos.karaoke = {
     nombre: 'Karaoke',
     paletas: [
@@ -355,34 +383,7 @@
       c.textBaseline = 'middle';
       c.lineJoin = 'round';
       const alta = H > W * 1.2, yc = H * (alta ? 0.44 : 0.4), altoCaja = (alta ? 62 : 40) * U;
-      const escribe = (q, x0, y, p, alfa, zoom) => {
-        c.save();
-        c.translate(x0, y);
-        c.scale(zoom, zoom);
-        c.globalAlpha = alfa;
-        c.font = tipo(q.tam, q.f.fam, q.f.peso);
-        c.textAlign = 'center';
-        const y0 = -q.alto / 2;
-        c.strokeStyle = P.borde;
-        c.lineWidth = q.tam * 0.26;
-        q.filas.forEach((r, k) => c.strokeText(r.r, 0, y0 + q.tam * 1.22 * (k + 0.5)));
-        c.fillStyle = P.letra;
-        q.filas.forEach((r, k) => c.fillText(r.r, 0, y0 + q.tam * 1.22 * (k + 0.5)));
-        if (p > 0) q.filas.forEach((r, k) => {
-          const ps = q.palabras.filter(w => w.fila === k);
-          let x = -r.w / 2;
-          for (const w of ps) { if (p >= w.b) x = w.x + w.w / 2; else if (p > w.a) { x = w.x - w.w / 2 + w.w * (p - w.a) / (w.b - w.a); break; } }
-          if (x <= -r.w / 2) return;
-          c.save();
-          c.beginPath();
-          c.rect(-r.w / 2 - U, y0 + q.tam * 1.22 * k, x + r.w / 2 + U, q.tam * 1.22);
-          c.clip();
-          c.fillStyle = P.canta;
-          c.fillText(r.r, 0, y0 + q.tam * 1.22 * (k + 0.5));
-          c.restore();
-        });
-        c.restore();
-      };
+      const escribe = (q, x0, y, p, alfa, zoom) => escribeKaraoke(c, P, q, x0, y, p, alfa, zoom);
       const sigue = lineas[i + 1], pausa = s > dur + 0.25, maxLetra = (e.libre ? 11.5 : 13.5) * U * e.k;
       const donde = (q, n) => (e.libre ? LT.sitio({ ...e, H: H * 0.94 }, n, q.ancho + 4 * U, q.alto + 16 * U, 4 * U) : { x: W / 2, y: yc });
       if (!pausa) {
@@ -445,6 +446,55 @@
     g.fillStyle = '#fff';
     g.fillText(w.p, a / 2, b / 2);
   }, 7 * U);
+  const pintaNeon = (c, e, l, q, X, Y, s, voz) => {
+    const P = e.pal, { W, H } = e, forma = ((l.n % 3) + 3) % 3, luz = k => {
+      const d = s - q.palabras[k].a * voz * 0.92;
+      if (d < 0) return 0;
+      if (d < 0.26) return azar(l.n, k, Math.floor(d * 30)) > 0.42 ? 1 : 0.15;
+      return azar(l.n, k, Math.floor(e.t * 9)) > 0.985 ? 0.4 : 1;
+    };
+    const prendidas = q.palabras.map((_, k) => luz(k)), total = prendidas.reduce((a, b) => a + b, 0) / prendidas.length;
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    P.tubos.forEach((color, k) => {
+      const x = X + (k ? 1 : -1) * Math.min(W * 0.18, q.ancho * 0.3), y = Y + (k ? 1 : -1) * q.alto * 0.22, R = Math.max(q.alto, 46 * U) * 1.05, g = c.createRadialGradient(x, y, 0, x, y, R);
+      g.addColorStop(0, color); g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.globalAlpha = 0.24 * total;
+      c.fillStyle = g;
+      e.vidrio ? c.fillRect(X - W / 2, Y - H / 2, W, H) : c.fillRect(0, 0, W, H);
+    });
+    c.restore();
+    // marco o subrayado de tubo
+    const mx = Math.min(W / 2 - 3.6 * U, q.ancho / 2 + 6 * U), my = q.alto / 2 + 5 * U, color2 = P.tubos[1], on = lim(total * 1.4) * (s > 0.08 ? 1 : 0);
+    const traza = () => {
+      c.beginPath();
+      if (forma === 0) caja(c, X - mx, Y - my, mx * 2, my * 2, 5 * U);
+      else if (forma === 1) { c.moveTo(X - mx * 0.8, Y + my); c.quadraticCurveTo(X, Y + my + 4 * U, X + mx * 0.8, Y + my - U); }
+      else { LT.corazon(c, X, Y - my - 7 * U, 5.4 * U); }
+    };
+    c.lineCap = c.lineJoin = 'round';
+    c.lineWidth = 1.1 * U;
+    c.strokeStyle = '#4A4552';
+    traza(); c.stroke();
+    if (on > 0) {
+      c.save();
+      c.globalAlpha = on;
+      c.strokeStyle = color2;
+      sombra(c, e.S, color2, 3.6 * U);
+      traza(); c.stroke();
+      sinSombra(c);
+      c.globalAlpha = on * 0.75;
+      c.strokeStyle = '#fff';
+      c.lineWidth = 0.45 * U;
+      traza(); c.stroke();
+      c.restore();
+    }
+    q.palabras.forEach((w, k) => {
+      const x = X + w.x, y = Y + w.y, v = prendidas[k];
+      pon(c, tubo(e, q, w, '', false), x, y);
+      if (v > 0) pon(c, tubo(e, q, w, P.tubos[k % 2 === (l.n % 2) ? 0 : 1], true), x, y, 0, 1, v);
+    });
+  };
   estilos.neon = {
     nombre: 'Neón',
     paletas: [
@@ -472,54 +522,8 @@
         g.fillRect(0, 0, W, H);
       }), e);
       if (i < 0) return;
-      const l = e.lineas[i], q = acomodaNeon(c, e, l), forma = l.n % 3, arriba = forma === 2 ? 15 * U : 0;
-      const { x: X, y: Y } = LT.sitio(e, l.n, q.ancho + 13 * U, q.alto + 12 * U + arriba * 2, 3 * U), luz = k => {
-        const d = s - q.palabras[k].a * voz * 0.92;
-        if (d < 0) return 0;
-        if (d < 0.26) return azar(l.n, k, Math.floor(d * 30)) > 0.42 ? 1 : 0.15;
-        return azar(l.n, k, Math.floor(e.t * 9)) > 0.985 ? 0.4 : 1;
-      };
-      const prendidas = q.palabras.map((_, k) => luz(k)), total = prendidas.reduce((a, b) => a + b, 0) / prendidas.length;
-      c.save();
-      c.globalCompositeOperation = 'lighter';
-      P.tubos.forEach((color, k) => {
-        const x = X + (k ? 1 : -1) * Math.min(W * 0.18, q.ancho * 0.3), y = Y + (k ? 1 : -1) * q.alto * 0.22, R = Math.max(q.alto, 46 * U) * 1.05, g = c.createRadialGradient(x, y, 0, x, y, R);
-        g.addColorStop(0, color); g.addColorStop(1, 'rgba(0,0,0,0)');
-        c.globalAlpha = 0.24 * total;
-        c.fillStyle = g;
-        c.fillRect(0, 0, W, H);
-      });
-      c.restore();
-      // marco o subrayado de tubo
-      const mx = Math.min(W / 2 - 3.6 * U, q.ancho / 2 + 6 * U), my = q.alto / 2 + 5 * U, color2 = P.tubos[1], on = lim(total * 1.4) * (s > 0.08 ? 1 : 0);
-      const traza = () => {
-        c.beginPath();
-        if (forma === 0) caja(c, X - mx, Y - my, mx * 2, my * 2, 5 * U);
-        else if (forma === 1) { c.moveTo(X - mx * 0.8, Y + my); c.quadraticCurveTo(X, Y + my + 4 * U, X + mx * 0.8, Y + my - U); }
-        else { LT.corazon(c, X, Y - my - 7 * U, 5.4 * U); }
-      };
-      c.lineCap = c.lineJoin = 'round';
-      c.lineWidth = 1.1 * U;
-      c.strokeStyle = '#4A4552';
-      traza(); c.stroke();
-      if (on > 0) {
-        c.save();
-        c.globalAlpha = on;
-        c.strokeStyle = color2;
-        sombra(c, e.S, color2, 3.6 * U);
-        traza(); c.stroke();
-        sinSombra(c);
-        c.globalAlpha = on * 0.75;
-        c.strokeStyle = '#fff';
-        c.lineWidth = 0.45 * U;
-        traza(); c.stroke();
-        c.restore();
-      }
-      q.palabras.forEach((w, k) => {
-        const x = X + w.x, y = Y + w.y, v = prendidas[k];
-        pon(c, tubo(e, q, w, '', false), x, y);
-        if (v > 0) pon(c, tubo(e, q, w, P.tubos[k % 2 === (l.n % 2) ? 0 : 1], true), x, y, 0, 1, v);
-      });
+      const l = e.lineas[i], q = acomodaNeon(c, e, l), arriba = l.n % 3 === 2 ? 15 * U : 0, a = LT.sitio(e, l.n, q.ancho + 13 * U, q.alto + 12 * U + arriba * 2, 3 * U);
+      pintaNeon(c, e, l, q, a.x, a.y, s, voz);
     }
   };
 
@@ -681,6 +685,27 @@
     });
     return { palabras: salida, f, filas: mejor.filas.length };
   });
+  const pintaGigante = (c, e, q, s, voz, W, invertida, fondo, tinta) => {
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    for (const w of q.palabras) {
+      const d = s - w.a * voz * 0.9;
+      if (d < 0) continue;
+      const k = sale(d / 0.16), inv = w.fila === invertida, m = w.h * 0.11;
+      c.save();
+      c.beginPath();
+      const x0 = w.izq && inv ? 0 : w.x - (inv ? w.aire2 : m), x1 = w.der && inv ? W : w.x + w.w + (inv ? w.aire2 : m);
+      c.rect(x0 - (inv && w.izq ? W : 0), w.y - w.h * (1.1 + w.aire), x1 - x0 + (inv && w.der ? W : 0) + (inv && w.izq ? W : 0), w.h * (1.34 + w.aire));
+      c.clip();
+      if (inv) { c.fillStyle = tinta; c.fillRect(-W, w.y - w.h * (1.1 + w.aire), W * 3, w.h * (1.2 + w.aire)); }
+      c.translate(w.x, w.y + (1 - k) * w.h * 1.15);
+      c.scale(w.estira, 1);
+      c.font = tipo(w.t, q.f.fam, q.f.peso);
+      c.fillStyle = inv ? (e.foto ? '#000' : fondo) : tinta;
+      c.fillText(w.p, 0, 0);
+      c.restore();
+    }
+  };
   estilos.gigante = {
     nombre: 'Letra gigante',
     paletas: [
@@ -709,29 +734,13 @@
       c.translate(W / 2, eje);
       c.scale(z, z);
       c.translate(-W / 2, -eje);
-      c.textAlign = 'left';
-      c.textBaseline = 'alphabetic';
-      for (const w of q.palabras) {
-        const d = s - w.a * voz * 0.9;
-        if (d < 0) continue;
-        const k = sale(d / 0.16), inv = w.fila === invertida, m = w.h * 0.11;
-        c.save();
-        c.beginPath();
-        const x0 = w.izq && inv ? 0 : w.x - (inv ? w.aire2 : m), x1 = w.der && inv ? W : w.x + w.w + (inv ? w.aire2 : m);
-        c.rect(x0 - (inv && w.izq ? W : 0), w.y - w.h * (1.1 + w.aire), x1 - x0 + (inv && w.der ? W : 0) + (inv && w.izq ? W : 0), w.h * (1.34 + w.aire));
-        c.clip();
-        if (inv) { c.fillStyle = tinta; c.fillRect(-W, w.y - w.h * (1.1 + w.aire), W * 3, w.h * (1.2 + w.aire)); }
-        c.translate(w.x, w.y + (1 - k) * w.h * 1.15);
-        c.scale(w.estira, 1);
-        c.font = tipo(w.t, q.f.fam, q.f.peso);
-        c.fillStyle = inv ? (e.foto ? '#000' : fondo) : tinta;
-        c.fillText(w.p, 0, 0);
-        c.restore();
-      }
+      pintaGigante(c, e, q, s, voz, W, invertida, fondo, tinta);
       c.restore();
     }
   };
 
-  LT.ordenEstilos = ['ventana', 'notas', 'terminal', 'chat', 'avisos', 'recibo', 'periodico', 'recortes', 'karaoke', 'neon', 'led', 'gigante'];
+  Object.assign(LT.hacer, { recuerda, tiempos, pagina: hacerPagina, recortes: acomodaRecortes, recorte: ponRecorte, karaoke: acomodaKaraoke, escribeKaraoke, neon: acomodaNeon, pintaNeon, puntos, partirPuntos, gigante: acomodaGigante, pintaGigante });
+
+  LT.ordenEstilos = ['marco', 'clasica', 'brillo', 'ventana', 'notas', 'terminal', 'chat', 'avisos', 'recibo', 'periodico', 'recortes', 'karaoke', 'neon', 'led', 'gigante'];
   void entra;
 })();

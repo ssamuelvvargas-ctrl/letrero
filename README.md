@@ -4,12 +4,12 @@ La letra de tus canciones en ventanas, notas adhesivas, terminal, neón y más. 
 
 ## Cómo se usa
 
-1. **Canción:** pega un link de YouTube, elige un archivo de audio tuyo o usa Spotify con cuenta regresiva.
+1. **Canción:** pega un link de YouTube, elige una canción o un video tuyo, o usa Spotify con cuenta regresiva.
 2. **Letra:** se busca sola en [LRCLIB](https://lrclib.net). También puedes pegarla o marcar los tiempos tocando.
-3. **Estilos y efectos:** uno, varios o todos; en el centro o en cualquier lugar.
+3. **Estilos y efectos:** uno, varios o todos, mezclados en la misma pantalla o por turnos; en el centro o en cualquier lugar; sobre un color, una imagen o un video.
 4. **Grabar:** video vertical, cuadrado u horizontal, desde el minuto que quieras.
 
-El video sale con sonido solo si usas tu propio archivo.
+El video sale con sonido solo si usas tu propio archivo. Con YouTube, la letra sale alrededor del video, porque YouTube no permite poner nada encima de él.
 
 ## Qué datos usa
 

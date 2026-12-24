@@ -448,14 +448,16 @@
     }
   };
   /* Una terminal pequeña por línea, regadas por la pantalla. */
-  const terminalSuelta = (c, e, l, n, seg, voz) => {
+  const terminalSuelta = (c, e, l, n, seg, voz, centro) => {
     const P = e.pal, w = Math.min(82 * U, e.W - 8 * U), tb = 6.2 * U, f = e.letra('mono', 700), tam = 5.8 * U * e.k, alt = tam * 1.34, ancho = w - 6 * U;
     const texto = l.intro ? 'play ' + (e.titulo || l.texto) : l.texto, total = texto.length, orden = k => [['~', P.ruta], ['$ ', P.texto], [l.intro ? '' : 'echo ', P.texto], [(l.intro ? '' : '"') + texto.slice(0, k) + (k > total && !l.intro ? '"' : ''), P.letra]];
     c.font = tipo(tam, f.fam, f.peso);
     const todas = [];
     tecleo(c, todas, ancho, orden(total + 1));
     if (!l.intro) tecleo(c, todas, ancho, [[texto, P.texto]]);
-    const h = tb + todas.length * alt + 4.4 * U, q = LT.sitio(e, n, w, h, 2 * U), x = q.x - w / 2, y = q.y - h / 2;
+    const h = tb + todas.length * alt + 4.4 * U;
+    if (centro === 'medir') return { w, h };
+    const q = centro || LT.sitio(e, n, w, h, 2 * U), x = q.x - w / 2, y = q.y - h / 2;
     const k = Math.floor(lim(seg / Math.min(voz * 0.82, total * 0.075 + 0.25)) * (total + 1)), filas = [];
     c.save();
     const z = mezcla(0.92, 1, sale(seg / 0.1));
@@ -1014,4 +1016,7 @@
       c.fill();
     }
   };
+
+  /* Las piezas de cada estilo, para poner varias en una misma pantalla. */
+  LT.hacer = { ventana: hacerVentana, nota: hacerNota, terminal: terminalSuelta, globo: hacerGlobo, aviso: hacerAviso, tiquete: hacerTiquete };
 })();

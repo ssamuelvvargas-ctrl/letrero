@@ -19,15 +19,16 @@
 
   /* ---------- Archivo de la persona (o la muestra) ---------- */
   LT.Archivo = class extends Musica {
-    constructor(url) {
+    constructor(url, video) {
       super();
-      const a = this.a = new Audio();
+      const a = this.a = document.createElement(video ? 'video' : 'audio');
+      if (video) { a.playsInline = true; a.setAttribute('playsinline', ''); a.className = 'escondido'; document.body.append(a); }
       a.preload = 'auto';
       a.src = url;
       this.url = url;
       this.lista = new Promise((bien, mal) => {
-        a.addEventListener('loadedmetadata', () => { this.total = isFinite(a.duration) ? a.duration : 0; bien(); }, { once: true });
-        a.addEventListener('error', () => mal(new Error('Este archivo no se pudo abrir. Prueba con un MP3, M4A o WAV.')), { once: true });
+        a.addEventListener('loadedmetadata', () => { this.total = isFinite(a.duration) ? a.duration : 0; if (a.videoWidth) this.video = a; bien(); }, { once: true });
+        a.addEventListener('error', () => mal(new Error(video ? 'Este video no se pudo abrir aquí. Prueba con un MP4.' : 'Este archivo no se pudo abrir. Prueba con un MP3, M4A o WAV.')), { once: true });
       });
       this.lista.catch(() => {});
       a.addEventListener('durationchange', () => { if (isFinite(a.duration)) { this.total = a.duration; this.aviso(); } });
@@ -80,12 +81,26 @@
       this.pulso = Math.max(lim((s - this.media * 1.06) * 7), (this.pulso || 0) * 0.85);
       return this.pulso;
     }
+    /* Las barras de sonido: de graves a agudos, de 0 a 1. */
+    espectro(n = 40) {
+      if (!this.an || !this.sonando) return null;
+      this.an.getByteFrequencyData(this.buf);
+      const r = [];
+      for (let k = 0; k < n; k++) {
+        const a = Math.floor(1.5 * Math.pow(100, k / n)), b = Math.max(a + 1, Math.floor(1.5 * Math.pow(100, (k + 1) / n)));
+        let s = 0;
+        for (let j = a; j < b; j++) s += this.buf[j] || 0;
+        r.push(Math.pow(s / (b - a) / 255, 1.5));
+      }
+      return r;
+    }
     pistas() { return this.salida ? this.salida.stream.getAudioTracks() : []; }
     cerrar() {
       this.aviso = () => {};
       this.a.pause();
       this.a.removeAttribute('src');
       this.a.load();
+      this.a.remove();
       if (this.ctx) this.ctx.close().catch(() => {});
       if (this.url.startsWith('blob:')) URL.revokeObjectURL(this.url);
     }
@@ -108,7 +123,7 @@
   /* ---------- YouTube ---------- */
   LT.idYouTube = link => {
     const s = String(link || '').trim();
-    if (/^[\w-]{11}$/.test(s)) return { id: s, t: 0 };
+    if (/^[\w-]{11}$/.test(s)) return { id: s, t: 0, alto: false };
     let u;
     try { u = new URL(/^https?:/i.test(s) ? s : 'https://' + s); } catch { return null; }
     const casa = u.hostname.replace(/^(www|m|music)\./, '');
@@ -117,7 +132,7 @@
     else if (casa === 'youtube.com' || casa === 'youtube-nocookie.com') id = u.searchParams.get('v') || (u.pathname.match(/^\/(?:embed|shorts|live|v)\/([\w-]{11})/) || [])[1] || '';
     if (!/^[\w-]{11}$/.test(id)) return null;
     const m = (u.searchParams.get('t') || u.searchParams.get('start') || '').match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
-    return { id, t: m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0 };
+    return { id, alto: /\/shorts\//.test(u.pathname), t: m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0 };
   };
 
   let api = null;
@@ -309,9 +324,12 @@
     }
     return r;
   };
+  /* Nombres que pone el celular o la app, no la canción: IMG 1234, VID-2026…, Snaptik… */
+  const SIN_NOMBRE = /^(img|vid|mov|dsc|pxl|rpreplay|screen|grabaci[oó]n|video|whatsapp|snaptik|ssstik|tiktok|copy|trim|lv 0|[\d\W_]+$)/i;
   LT.leerArchivo = async archivo => {
     let r = {};
-    try {
+    // un video largo no se carga entero en memoria solo para leerle el título
+    if (archivo.size < 6e7) try {
       const b = new Uint8Array(await archivo.arrayBuffer()), m = String.fromCharCode(...b.subarray(0, 12));
       if (m.startsWith('ID3')) r = leerID3(b);
       else if (m.slice(4, 8) === 'ftyp') r = leerMP4(b);
@@ -319,7 +337,7 @@
     } catch { r = {}; }
     if (!r.titulo) {
       const n = archivo.name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').replace(/^\d{1,3}[\s.-]+/, '').trim(), d = LT.limpiarTitulo(n);
-      r.titulo = d.titulo;
+      r.titulo = SIN_NOMBRE.test(n) ? '' : d.titulo;
       r.artista = r.artista || d.artista;
     }
     return r;
@@ -335,16 +353,32 @@
   };
 
   /* ---------- Servicios abiertos: letra y carátula ---------- */
-  LT.buscarLetra = async (consulta, total) => {
+  /* «BAD BUNNY x PJ SIN SUELA x ÑEJO» → «BAD BUNNY» */
+  LT.primerArtista = a => String(a || '').split(/\s+(?:x|ft\.?|feat\.?|featuring|con|vs\.?|and|y)\s+|\s*[,&/;+]\s*/i)[0].trim();
+  const plano = s => String(s || '').replace(/[¿?¡!"“”«»()[\]{}]/g, ' ').replace(/\s+/g, ' ').trim();
+  const igual = s => plano(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const pideLetra = async consulta => {
     const r = await fetch('https://lrclib.net/api/search?' + new URLSearchParams({ q: consulta }), { headers: { 'Lrclib-Client': 'Letrero 1.0 (uso personal)' } });
     if (!r.ok) throw new Error('El buscador de letras no respondió (' + r.status + '). Intenta de nuevo en un momento.');
-    const lista = (await r.json()).filter(x => !x.instrumental && (x.syncedLyrics || x.plainLyrics));
-    const lejos = x => (total ? Math.min(60, Math.abs((x.duration || 0) - total)) : 0);
-    return lista.sort((a, b) => (!!b.syncedLyrics - !!a.syncedLyrics) || lejos(a) - lejos(b)).slice(0, 10)
-      .map(x => ({ titulo: x.trackName || x.name || '', artista: x.artistName || '', disco: x.albumName || '', dura: x.duration || 0, conTiempo: !!x.syncedLyrics, letra: x.syncedLyrics || x.plainLyrics }));
+    return (await r.json()).filter(x => !x.instrumental && (x.syncedLyrics || x.plainLyrics));
+  };
+  /* Prueba de lo más exacto a lo más suelto: con todos los artistas juntos muchas veces no aparece.
+     `suya` dice si el resultado es de ese artista, para no poner la letra de otra canción que se llama igual. */
+  LT.buscarLetra = async (titulo, artista, total) => {
+    const uno = LT.primerArtista(artista), corto = titulo.replace(/\s*[([].*$/, '').replace(/\s+(?:ft|feat)\.?\s.*$/i, ''), partes = titulo.split(/\s+x\s+/i);
+    const intentos = [...new Set([[titulo, artista], [titulo, uno], [corto, uno], partes.length > 1 ? [partes[0], ''] : null, [corto, '']].filter(Boolean).map(x => plano(x.join(' '))))].filter(Boolean);
+    let lista = [];
+    for (const q of intentos) {
+      const r = await pideLetra(q);
+      if (r.some(x => x.syncedLyrics)) { lista = r; break; }
+      if (!lista.length) lista = r;
+    }
+    const lejos = x => (total ? Math.min(60, Math.abs((x.duration || 0) - total)) : 0), suya = x => !uno || igual(x.artistName).includes(igual(uno));
+    return lista.sort((a, b) => (!!b.syncedLyrics - !!a.syncedLyrics) || suya(b) - suya(a) || lejos(a) - lejos(b)).slice(0, 10)
+      .map(x => ({ titulo: x.trackName || x.name || '', artista: x.artistName || '', disco: x.albumName || '', dura: x.duration || 0, conTiempo: !!x.syncedLyrics, suya: suya(x), letra: x.syncedLyrics || x.plainLyrics }));
   };
   LT.buscarCaratula = async (titulo, artista) => {
-    const l = s => s.replace(/["\\]/g, ' ').trim(), q = `recording:"${l(titulo)}"` + (artista ? ` AND artist:"${l(artista)}"` : '');
+    const l = s => plano(s).replace(/\\/g, ' ').trim(), uno = LT.primerArtista(artista), q = `recording:"${l(titulo)}"` + (uno ? ` AND artist:"${l(uno)}"` : '');
     let r;
     for (let k = 0; k < 4; k++) {          // a veces está ocupado y pide esperar
       r = await fetch('https://musicbrainz.org/ws/2/recording?' + new URLSearchParams({ query: q, fmt: 'json', limit: '8' }));

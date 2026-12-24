@@ -9,6 +9,7 @@
   let p = LT.proyectoNuevo(), musica = null, fuente = 'archivo', esMuestra = true, nombreAudio = '';
   let version = 1, sucio = true, panel = 'estilos', marcada = -1, elegida = -1, activo = 'ventana';   // marcada: la que suena; elegida: la que tocó la persona
   let letraSuelta = false;   // la persona puso la letra antes que la canción
+  let videoFondo = null;     // un video sin sonido puesto detrás de la letra
   let foto = null, fotoId = 0, fotoDatos = '', grabando = null, cuenta = null, marcando = null, vuelta = 0, videoListo = null;
 
   /* ---------- Avisos ---------- */
@@ -22,7 +23,7 @@
   };
 
   /* ---------- Guardar lo que la persona va armando ---------- */
-  const estado = () => ({ v: 1, p, fuente, esMuestra, nombreAudio, activo, panel, yt: $('yt-link').value, sp: $('sp-link').value, spDura: $('sp-dura').value, total: totalCancion(), pos: musica ? musica.tiempo : 0 });
+  const estado = () => ({ v: 2, p, fuente, esMuestra, nombreAudio, activo, panel, yt: $('yt-link').value, sp: $('sp-link').value, spDura: $('sp-dura').value, total: totalCancion(), pos: musica ? musica.tiempo : 0 });
   let relojGuardar;
   const guarda = () => {
     clearTimeout(relojGuardar);
@@ -42,25 +43,51 @@
     guarda();
   };
   const preparado = desde => preparados[desde] || (preparados[desde] = LT.preparar(p, desde, totalCancion()));
+  const videoActual = () => (videoFondo ? videoFondo.el : (musica && musica.video) || null);
+  /* Con YouTube la escena llena todo el campo y el video va dentro, en un hueco donde no se dibuja nada. */
+  const conYt = () => fuente === 'youtube' && musica instanceof LT.YouTube;
+  let vista = LT.formatos['9:16'], ytAlto = false;
   const pinta = t => {
-    const f = LT.formatos[p.formato], desde = t >= p.inicio - 0.03 ? p.inicio : 0, quieta = !grabando && !(musica && musica.sonando);
+    const f = vista, m = grabando ? grabando.m : musica, desde = t >= p.inicio - 0.03 ? p.inicio : 0, quieta = !grabando && !(musica && musica.sonando);
     if (quieta) {
       // en pausa se muestra la línea ya completa, no a medio entrar
       const l = preparado(desde).lineas, k = Math.max(0, LT.buscar(l, Math.max(t, desde))), x = l[k];
       t = Math.max(t, x.t + Math.min(1.1, (x.fin - x.t) * 0.6));
     }
-    LT.cuadro(c, lienzo, { ...f, S: lienzo.width / f.W, t: Math.max(t, desde), p, listo: preparado(desde), foto, fotoId: 'f' + fotoId, version, total: totalCancion(), nivel: grabando ? grabando.m.nivel() : musica ? musica.nivel() : 0 });
+    LT.cuadro(c, lienzo, { ...f, S: lienzo.width / f.W, t: Math.max(t, desde), p, listo: preparado(desde), foto, fotoId: 'f' + fotoId, video: videoActual(), junta: !!f.hueco, version, total: totalCancion(), nivel: m ? m.nivel() : 0, espectro: m && m.espectro ? m.espectro() : null });
+  };
+  /* Dónde va el video dentro de un campo de `an` por `al` pixeles. YouTube pide al menos 200 por 200. */
+  const lugarVideo = (an, al) => {
+    const m = an < 560 ? 8 : 16, forma = ytAlto ? 9 / 16 : 16 / 9;
+    let w = ytAlto ? Math.min(al * 0.62, al - 2 * m) * forma : an < al * 1.15 ? an - 2 * m : Math.max(480, an * 0.5);
+    w = lim(w, Math.min(200, an), an - (an > 240 ? 2 * m : 0));
+    const h = lim(w / forma, Math.min(200, al), al), alto = al - h, lado = an - w;
+    let x = lado / 2, y = alto / 2;
+    // si alrededor no caben tarjetas, el video se corre y todo el espacio queda de un lado
+    const nada = alto < 56 && lado < 110;
+    if (!nada && y < 110 && x < 170) { if (alto >= lado * 0.6) y = alto; else x = 0; }
+    return { x, y, w, h, nada, chico: Math.max(y, alto - y) < 130 && Math.max(x, lado - x) < 170 };
   };
   const ajustar = () => {
-    const f = LT.formatos[p.formato], r = $('escena').getBoundingClientRect();
+    const r = $('escena').getBoundingClientRect(), yt = conYt();
+    document.body.classList.toggle('con-yt', yt);
+    document.body.classList.remove('aviso-abajo');
+    $('yt').hidden = !yt || !!grabando;
+    vista = LT.formatos[p.formato];
     if (r.width < 8 || r.height < 8) return;
-    const k = Math.min(r.width / f.W, r.height / f.H), dpr = Math.min(3, window.devicePixelRatio || 1);
+    if (yt && !grabando) {
+      const { width: an, height: al } = $('escena').getBoundingClientRect(), u = 1080 / Math.min(an, al), h = lugarVideo(an, al), s = $('yt').style;
+      s.left = h.x + 'px'; s.top = h.y + 'px'; s.width = h.w + 'px'; s.height = h.h + 'px';
+      // los avisos salen arriba del video y, si ahí no caben, abajo de todo: nunca encima de él
+      document.body.classList.toggle('aviso-abajo', h.y < 116);
+      vista = { W: an * u, H: al * u, hueco: { x: h.x * u, y: h.y * u, w: h.w * u, h: h.h * u, chico: h.chico, nada: h.nada } };
+    }
+    const f = vista, k = Math.min(r.width / f.W, r.height / f.H), dpr = Math.min(3, window.devicePixelRatio || 1);
     lienzo.style.width = Math.floor(f.W * k) + 'px';
     lienzo.style.height = Math.floor(f.H * k) + 'px';
     const S = grabando ? p.calidad / 1080 : Math.min(1, Math.ceil(k * dpr * 50) / 50);
     const w = Math.round(f.W * S), h = Math.round(f.H * S);
     if (lienzo.width !== w || lienzo.height !== h) { lienzo.width = w; lienzo.height = h; }
-    document.body.classList.toggle('parado', f.H >= f.W);
     sucio = true;
     marcas();
   };
@@ -168,13 +195,14 @@
     ev.preventDefault();
     marcando ? golpe() : tocar();
   });
-  $('grande').onclick = () => {
-    const g = document.body.classList.toggle('en-grande');
+  const enGrande = g => {
+    document.body.classList.toggle('en-grande', g);
     $('grande').setAttribute('aria-label', g ? 'Volver a los controles' : 'Ver en grande');
     $('grande').title = g ? 'Volver a los controles' : 'Ver en grande';
     $('grande').querySelector('use').setAttribute('href', g ? '#i-chico' : '#i-grande');
     ajustar();
   };
+  $('grande').onclick = () => enGrande(!document.body.classList.contains('en-grande'));
 
   /* ---------- Canción ---------- */
   const ponMusica = async (m, pos = 0) => {
@@ -198,7 +226,7 @@
 
   /* Una canción nueva: se limpia lo anterior y se busca letra y carátula si se puede. */
   const cancionNueva = async d => {
-    const mia = vuelta;
+    const mia = vuelta, conVideo = !!musica.video;
     esMuestra = false;
     const propias = letraSuelta && p.lineas.length ? p.lineas : [];
     letraSuelta = false;
@@ -208,7 +236,7 @@
     $('inicio').value = '0:00';
     $('resultados').replaceChildren();
     marcada = elegida = -1;
-    if (d.caratula) await ponFoto(d.caratula, true); else if (!d.dejaFoto) quitaFoto();
+    if (conVideo) { quitaFoto(); quitaVideo(); p.fondo = 'foto'; pintaFondo(); } else if (d.caratula) await ponFoto(d.caratula, true); else quitaFoto();
     if (d.letra && !propias.length) {
       const l = LT.leerLetra(d.letra);
       if (l.lineas.length > 2) { p.lineas = l.lineas; aviso('Tu archivo ya traía la letra.'); }
@@ -216,32 +244,36 @@
     cambia();
     pintaLetra();
     $('q-letra').value = [p.titulo, p.artista].filter(Boolean).join(' ');
-    if (enClaude || !p.titulo) { if (!p.lineas.length) irA('letra'); return; }
+    if (enClaude || !p.titulo) { if (!p.lineas.length) { irA('letra'); aviso(enClaude ? 'Falta la letra: pégala aquí.' : 'Escribe el nombre de la canción para buscar la letra.', 7000); } return; }
     if (!p.lineas.length) await buscaSola(mia);
-    if (mia === vuelta && !foto) caratulaSola(mia);
+    if (mia === vuelta && !foto && !videoActual()) caratulaSola(mia);
   };
   const buscaSola = async mia => {
     aviso('Buscando la letra…', 20000);
     try {
-      const r = await LT.buscarLetra([p.titulo, p.artista].filter(Boolean).join(' '), totalCancion());
+      const total = fuente === 'spotify' ? 0 : totalCancion(), r = await LT.buscarLetra(p.titulo, p.artista, total);
       if (mia !== vuelta) return;
       pintaResultados(r);
-      const buena = r.find(x => x.conTiempo);
-      if (buena) { usaResultado(buena, false); aviso(`Puse la letra de «${buena.titulo}», de ${buena.artista}. Si no es esa, elige otra en Letra.`, 7000); } else {
+      // de otro artista solo si dura lo mismo: hay muchas canciones con el mismo nombre
+      const buena = r.find(x => x.conTiempo && (x.suya || (total && Math.abs(x.dura - total) < 2.5)));
+      if (buena) {
+        usaResultado(buena, false);
+        const otra = total && buena.dura && Math.abs(total - buena.dura) > 3;
+        aviso(`Puse la letra de «${buena.titulo}», de ${buena.artista}. ` + (otra ? 'Es de otra versión: si va corrida, toca «Aquí empieza a cantar» justo cuando entre la voz.' : 'Si no es esa, elige otra en Letra.'), 10000);
+      } else {
         irA('letra');
-        aviso(r.length ? 'Encontré la letra, pero sin tiempos. Elígela y márcalos.' : 'No encontré la letra. Pégala en Letra.', 7000);
+        aviso(!r.length ? 'No encontré la letra. Prueba escribiendo solo el título, o pégala.' : r.some(x => x.conTiempo) ? 'Encontré varias con ese nombre. Toca la tuya.' : 'Encontré la letra, pero sin tiempos. Elígela y márcalos.', 8000);
       }
     } catch (e) { if (mia === vuelta) { irA('letra'); aviso(red(e)); } }
   };
-  const caratulaSola = async mia => { try { const b = await LT.buscarCaratula(p.titulo, p.artista); if (mia === vuelta && !foto) await ponFoto(b, true); } catch { /* sin carátula: queda el fondo del estilo */ } };
+  const caratulaSola = async mia => { try { const b = await LT.buscarCaratula(p.titulo, p.artista); if (mia === vuelta && !foto && !videoActual()) await ponFoto(b, true); } catch { /* sin carátula: queda el fondo del estilo */ } };
   const red = e => (e instanceof TypeError ? 'No hay conexión con el buscador. Revisa tu internet.' : e.message);
 
   const ponFuente = v => {
     fuente = v;
     pulsa($('fuente'), v);
     document.querySelectorAll('[data-fuente]').forEach(x => { x.hidden = x.dataset.fuente !== v; });
-    $('yt').hidden = v !== 'youtube' || !(musica instanceof LT.YouTube);
-    document.body.classList.toggle('con-yt', !$('yt').hidden);
+    if (v !== 'youtube') enGrande(false);
     notaSonido();
     ajustar();
   };
@@ -256,15 +288,16 @@
   };
   const ponAudio = async f => {
     if (!f) return;
-    if (!/^(audio|video)\//.test(f.type) && !/\.(mp3|m4a|mp4|flac|wav|ogg|oga|aac|opus|webm)$/i.test(f.name)) return aviso('Ese archivo no es una canción. Prueba con un MP3, M4A o WAV.');
-    const m = new LT.Archivo(URL.createObjectURL(f));
+    if (!/^(audio|video)\//.test(f.type) && !/\.(mp3|m4a|mp4|mov|m4v|mkv|flac|wav|ogg|oga|aac|opus|webm)$/i.test(f.name)) return aviso('Ese archivo no es una canción ni un video. Prueba con un MP3, M4A o MP4.');
+    const m = new LT.Archivo(URL.createObjectURL(f), /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name));
     try { await m.lista; } catch (e) { m.cerrar(); return aviso(e.message, 8000); }
     ponFuente('archivo');
     const mia = p.nombreMismo === f.name + f.size;
     if (!await ponMusica(m)) return;
     nombreAudio = f.name;
     $('nombre-audio').textContent = f.name + ', ' + LT.reloj(m.total);
-    if (mia) return;                       // la misma canción de antes: se conserva todo lo hecho
+    if (m.video) { quitaVideo(); p.fondo = 'foto'; pintaFondo(); cambia(); }
+    if (mia && p.lineas.length) return;    // la misma canción de antes: se conserva todo lo hecho
     p.nombreMismo = f.name + f.size;
     await cancionNueva(await LT.leerArchivo(f));
   };
@@ -279,23 +312,29 @@
     if (/^image\//.test(f.type)) ponFoto(f); else if (/\.(lrc|srt|vtt|txt)$/i.test(f.name)) f.text().then(usaTexto); else ponAudio(f);
   });
 
-  $('form-yt').onsubmit = async ev => {
-    ev.preventDefault();
+  const cargaYt = async (pos = 0) => {
     const d = LT.idYouTube($('yt-link').value);
     if (!d) return aviso('Pega el link de un video de YouTube, por ejemplo https://youtu.be/…');
     if (location.protocol === 'file:') return aviso('YouTube solo funciona si abres el programa con su iniciador. Lee LEEME.txt.', 9000);
     aviso('Cargando el video…', 20000);
-    $('yt').hidden = false;
-    document.body.classList.add('con-yt');
-    const m = new LT.YouTube(d.id, $('yt-caja'));
-    try { if (!await ponMusica(m)) return; } catch (e) { aviso(e.message, 9000); $('yt').hidden = true; document.body.classList.remove('con-yt'); ponMusica(new LT.Reloj(210)); return ajustar(); }
+    ytAlto = d.alto;
+    quitaVideo();
+    const m = new LT.YouTube(d.id, $('yt-caja')), carga = ponMusica(m, pos);
+    ajustar();
+    try { if (!await carga) return; } catch (e) { aviso(e.message, 9000); ponMusica(new LT.Reloj(210)); return ajustar(); }
     $('aviso').hidden = true;
     ajustar();
-    if (p.ytMismo === d.id) return;
-    p.ytMismo = d.id;
-    await cancionNueva(await m.datos());
-    if (d.t) ponInicio(d.t);
+    const otro = p.ytMismo !== d.id;
+    if (otro || !p.lineas.length) {
+      p.ytMismo = d.id;
+      await cancionNueva(await m.datos());
+      if (musica !== m) return;
+      if (d.t && otro) ponInicio(d.t);
+    }
+    // en el celular, el video y la letra pasan a ocupar toda la pantalla
+    if (musica === m && matchMedia('(max-width:699px)').matches && p.lineas.some(l => l.t != null)) enGrande(true);
   };
+  $('form-yt').onsubmit = ev => { ev.preventDefault(); document.activeElement && document.activeElement.blur(); cargaYt(); };
   $('sp-link').oninput = () => {
     const m = $('sp-link').value.trim().match(/^(?:https:\/\/open\.spotify\.com\/(?:intl-[\w-]+\/)?track\/|spotify:track:)([A-Za-z0-9]{10,30})/);
     $('sp-abrir').hidden = !m;
@@ -321,6 +360,26 @@
   };
 
   /* ---------- Fondo con carátula o foto ---------- */
+  const quitaVideo = () => { if (!videoFondo) return; videoFondo.el.remove(); URL.revokeObjectURL(videoFondo.url); videoFondo = null; };
+  const ponVideo = f => new Promise(listo => {
+    const el = document.createElement('video'), url = URL.createObjectURL(f);
+    Object.assign(el, { muted: true, loop: true, playsInline: true, preload: 'auto', className: 'escondido' });
+    el.setAttribute('playsinline', '');
+    el.setAttribute('muted', '');
+    el.onloadeddata = el.onseeked = () => { sucio = true; pintaFondo(); };
+    el.onloadedmetadata = () => {
+      if (!el.videoWidth) return el.onerror();
+      quitaVideo();
+      videoFondo = { el, url };
+      p.fondo = 'foto';
+      pintaFondo();
+      cambia();
+      listo(true);
+    };
+    el.onerror = () => { el.remove(); URL.revokeObjectURL(url); aviso('Ese video no se pudo abrir aquí. Prueba con un MP4.'); listo(false); };
+    el.src = url;
+    document.body.append(el);
+  });
   const ponFoto = async (blob, sola) => {
     let img;
     try { img = await createImageBitmap(blob); } catch { if (!sola) aviso('Esa imagen no se pudo abrir. Prueba con JPG o PNG.'); return; }
@@ -328,6 +387,7 @@
     const g = cv.getContext('2d');
     g.imageSmoothingQuality = 'high';
     g.drawImage(img, 0, 0, cv.width, cv.height);
+    if (!sola) quitaVideo();
     foto = cv;
     fotoId++;
     p.fondo = 'foto';
@@ -337,18 +397,34 @@
     guardaFoto();
     pintaFondo();
     cambia();
-    if (sola) aviso('Puse la carátula de fondo. La cambias o la quitas en Estilos.');
   };
   const quitaFoto = () => { foto = null; fotoDatos = ''; if (p.fondo === 'foto') p.fondo = 'estilo'; guardaFoto(); pintaFondo(); };
   const pintaFondo = () => {
-    pulsa($('fondo'), p.fondo);
-    $('zona-foto').hidden = p.fondo !== 'foto';
-    const m = $('foto-mini');
-    m.hidden = !foto;
-    if (foto) { const g = m.getContext('2d'), r = Math.max(144 / foto.width, 144 / foto.height); g.drawImage(foto, (144 - foto.width * r) / 2, (144 - foto.height * r) / 2, foto.width * r, foto.height * r); }
+    // mezclados, cada tarjeta es de un estilo distinto: no hay un fondo «del estilo»
+    const juntos = p.juntos && p.estilos.length > 1, v = juntos && p.fondo === 'estilo' ? 'color' : p.fondo;
+    $('fondo').querySelector('[data-v=estilo]').hidden = juntos;
+    pulsa($('fondo'), v);
+    pulsa($('tonos'), p.color);
+    $('tonos').hidden = v !== 'color';
+    $('zona-foto').hidden = v !== 'foto';
+    $('zona-titulo').hidden = v === 'estilo' && !conYt() && !p.estilos.every(x => LT.estilos[x].suelto);
+    const m = $('foto-mini'), im = videoActual() || foto, w = im && (im.videoWidth || im.width), h = im && (im.videoHeight || im.height);
+    m.hidden = !im;
+    if (im) { const g = m.getContext('2d'), r = Math.max(144 / w, 144 / h); g.drawImage(im, (144 - w * r) / 2, (144 - h * r) / 2, w * r, h * r); }
   };
+  LT.colores.forEach((x, k) => {
+    const b = document.createElement('button'), i = document.createElement('i');
+    b.type = 'button';
+    b.dataset.v = k;
+    i.style.background = `radial-gradient(circle,${x.t[1]},${x.t[0]} 60%,${x.t[2]})`;
+    b.append(i, x.nombre);
+    b.onclick = () => { p.color = k; p.fondo = 'color'; pintaFondo(); cambia(); };
+    $('tonos').append(b);
+  });
+  $('firma').oninput = ev => { p.firma = ev.target.value.trim(); cambia({ sinMinis: true }); };
+  $('ver-titulo').onchange = ev => { p.verTitulo = ev.target.checked; cambia({ sinMinis: true }); };
   $('fondo').onclick = ev => { const v = ev.target.dataset.v; if (!v) return; p.fondo = v; pintaFondo(); cambia(); };
-  $('f-foto').onchange = ev => { if (ev.target.files[0]) ponFoto(ev.target.files[0]); ev.target.value = ''; };
+  $('f-foto').onchange = ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name) ? ponVideo(f) : ponFoto(f); };
   $('buscar-caratula').onclick = async () => {
     if (!p.titulo || esMuestra) return aviso('Primero escribe el título y el artista en Canción.');
     aviso('Buscando la carátula…', 20000);
@@ -383,14 +459,15 @@
     resumen();
     if (!dicho) return;
     const d = x.dura && totalCancion() && fuente !== 'spotify' ? totalCancion() - x.dura : 0;
-    aviso(!l.conTiempo ? 'Esta letra no trae tiempos: márcalos abajo.' : Math.abs(d) > 3 ? 'Esta letra es de una versión de ' + LT.reloj(x.dura) + '. Si va corrida, muévela con los botones de abajo.' : 'Letra lista.', 6000);
+    aviso(!l.conTiempo ? 'Esta letra no trae tiempos: márcalos abajo.' : Math.abs(d) > 3 ? 'Esta letra es de una versión de ' + LT.reloj(x.dura) + '. Si va corrida, toca «Aquí empieza a cantar» justo cuando entre la voz.' : 'Letra lista.', 8000);
   };
   $('form-letra').onsubmit = async ev => {
     ev.preventDefault();
     const q = $('q-letra').value.trim();
     if (!q) return aviso('Escribe el nombre de la canción y del artista.');
     aviso('Buscando…', 20000);
-    try { const r = await LT.buscarLetra(q, esMuestra ? 0 : totalCancion()); pintaResultados(r); r.length ? ($('aviso').hidden = true) : aviso('No encontré esa letra. Prueba solo con el título, o pégala.'); } catch (e) { aviso(red(e), 6000); }
+    const total = esMuestra || fuente === 'spotify' ? 0 : totalCancion(), misma = !esMuestra && q === [p.titulo, p.artista].filter(Boolean).join(' ');
+    try { const r = await (misma ? LT.buscarLetra(p.titulo, p.artista, total) : LT.buscarLetra(q, '', total)); pintaResultados(r); r.length ? ($('aviso').hidden = true) : aviso('No encontré esa letra. Prueba solo con el título, o pégala.'); } catch (e) { aviso(red(e), 6000); }
   };
   const usaTexto = s => {
     const l = LT.leerLetra(s);
@@ -489,7 +566,16 @@
     $('calzar').disabled = !(l && l.t != null);
   };
   const mueveLetra = d => { p.desfase = Math.round((p.desfase + d) * 100) / 100; cambia({ sinMinis: true }); const m = marcada, y = $('p-letra').scrollTop; pintaLetra(); marca(m); $('p-letra').scrollTop = y; };
-  document.querySelector('.ajuste').onclick = ev => { const d = +ev.target.dataset.mover; if (d) mueveLetra(d); };
+  document.querySelectorAll('.ajuste,.correr').forEach(x => { x.onclick = ev => { const d = +ev.target.dataset.mover; if (d) mueveLetra(d); }; });
+  /* Si el video trae una entrada más larga, basta con decir cuándo suena la primera línea. */
+  document.querySelectorAll('[data-empieza]').forEach(b => { b.onclick = () => {
+    const l = p.lineas.find(x => x.texto && x.t != null);
+    if (!l) return aviso('Primero pon la letra.');
+    const t = musica.tiempo - (musica.sonando ? 0.2 : 0);     // lo que uno tarda en reaccionar
+    p.desfase = 0;
+    mueveLetra(t - l.t);
+    aviso('Listo: la primera línea quedó en ' + escribeMinuto(Math.max(0, t)) + '. Si falta un poquito, usa −0,5 y +0,5.');
+  }; });
   $('calzar').onclick = () => {
     const l = p.lineas[elegida];
     if (!l || l.t == null) return;
@@ -586,7 +672,7 @@
       if (p.unico) p.estilos = [id];
       else if (modoEstilos() !== 'todos') { if (p.estilos.includes(id)) { if (p.estilos.length > 1) p.estilos = p.estilos.filter(x => x !== id); } else p.estilos = [...p.estilos, id]; }
       pintaEstilos();
-      cambia({ sinMinis: true });
+      cambia();
     };
     minis[id] = { b, cv };
     $('rejilla-estilos').append(b);
@@ -594,7 +680,9 @@
   const pintaEstilos = () => {
     const modo = modoEstilos();
     pulsa($('modo-estilos'), modo);
-    $('cada').hidden = p.estilos.length < 2;
+    $('juntos').hidden = p.estilos.length < 2;
+    pulsa($('juntos'), p.juntos ? 'si' : 'no');
+    $('cada').hidden = p.estilos.length < 2 || p.juntos;
     pulsa($('cada'), p.cada);
     LT.ordenEstilos.forEach(id => {
       const { b } = minis[id], k = p.estilos.indexOf(id);
@@ -616,8 +704,9 @@
     pulsa($('lugar'), p.lugar);
     pulsa($('tipos'), p.letra);
     $('tamano').value = p.tamano;
+    pintaFondo();
   };
-  const tonos = q => [q.cielo && Array.isArray(q.cielo) ? q.barra[0] : q.pared || q.mesa && (Array.isArray(q.mesa) ? q.fondo : q.mesa) || q.tablero || q.telon && q.telon[1] || q.pares && q.pares[0][0] || q.cielo || q.fondo,
+  const tonos = q => [q.cielo && Array.isArray(q.cielo) ? q.barra[0] : q.pared || q.mesa && (Array.isArray(q.mesa) ? q.fondo : q.mesa) || q.tablero || q.telon && q.telon[1] || q.pares && q.pares[0][0] || q.cielo || q.fondo || q.borde || q.tinta,
     q.cuerpo || q.notas && q.notas[0] || q.usuario || q.mio || q.formas && q.formas[2] || q.papel || q.papeles && q.papeles[2][0] || q.canta || q.tubos && q.tubos[0] || q.luces && q.luces[0] || q.pares && q.pares[1][0]];
   $('modo-estilos').onclick = ev => {
     const v = ev.target.dataset.v;
@@ -625,11 +714,11 @@
     p.unico = v === 'uno';
     if (v === 'uno') p.estilos = [activo];
     else if (v === 'todos') p.estilos = LT.ordenEstilos.slice();
-    else if (p.estilos.length === LT.ordenEstilos.length) p.estilos = LT.ordenEstilos.slice(0, 3);
-    else if (p.estilos.length < 2) { const k = LT.ordenEstilos.indexOf(activo); p.estilos = [activo, LT.ordenEstilos[(k + 1) % 12], LT.ordenEstilos[(k + 2) % 12]]; }
+    else if (p.estilos.length === LT.ordenEstilos.length || p.estilos.length < 2) p.estilos = [...new Set([activo, ...LT.estilosMezcla])].slice(0, 8);
     pintaEstilos();
     cambia({ sinMinis: true });
   };
+  $('juntos').onclick = ev => { const v = ev.target.dataset.v; if (v) { p.juntos = v === 'si'; pintaEstilos(); cambia(); } };
   $('cada').onclick = ev => { const v = +ev.target.dataset.v; if (v) { p.cada = v; pintaEstilos(); cambia({ sinMinis: true }); } };
   LT.letras.forEach(x => {
     const b = document.createElement('button'), s = document.createElement('span');
@@ -655,7 +744,7 @@
     mini++;
     LT.ordenEstilos.forEach(id => {
       const { cv } = minis[id], z = { ...q, estilos: [id] }, S = cv.width / f.W;
-      LT.cuadro(cv.getContext('2d'), cv, { ...f, S, t: lineas.length * 3 - 0.75, p: z, listo: LT.preparar(z, 0, lineas.length * 3 + 1), foto, fotoId: 'f' + fotoId, version: 'm' + mini, total: 60, mini: true });
+      LT.cuadro(cv.getContext('2d'), cv, { ...f, S, t: lineas.length * 3 - 0.75, p: z, listo: LT.preparar(z, 0, lineas.length * 3 + 1), foto, fotoId: 'f' + fotoId, video: videoActual(), version: 'm' + mini, total: 60, mini: true });
     });
   };
 
@@ -777,7 +866,7 @@
   $('grabar').onclick = grabar;
   $('parar').onclick = paraGrabacion;
   $('guardar').onclick = () => videoListo && guardaArchivo(`${nombreArchivo()}.${videoListo.ext}`, videoListo.video);
-  $('ir-grabar').onclick = () => { if (document.body.classList.contains('en-grande')) $('grande').click(); irA('grabar'); };
+  $('ir-grabar').onclick = () => { enGrande(false); irA('grabar'); };
   document.addEventListener('visibilitychange', () => { if (document.hidden && grabando) { paraGrabacion(); aviso('La grabación paró porque la página dejó de verse.', 7000); } });
 
   /* ---------- Secciones ---------- */
@@ -799,6 +888,8 @@
     requestAnimationFrame(ciclo);
     if (!musica) return;
     const m = grabando ? grabando.m : musica, t = m.tiempo;
+    // el video de fondo corre y para con la canción
+    if (videoFondo && videoFondo.el.paused === m.sonando) { if (m.sonando) videoFondo.el.play().catch(() => {}); else videoFondo.el.pause(); }
     if (grabando) {
       pinta(Math.min(t, grabando.hasta));
       const txt = `${LT.reloj(t - grabando.desde)} de ${LT.reloj(grabando.hasta - grabando.desde)}`;
@@ -855,8 +946,14 @@
     if (!e) try { e = JSON.parse(localStorage.getItem('letrero:1')); } catch { e = null; }
     if (e && e.p) {
       p = { ...LT.proyectoNuevo(), ...e.p };
+      // lo guardado antes de que existiera la mezcla pasa a la pantalla nueva
+      if ((e.v || 1) < 2) {
+        const n = LT.proyectoNuevo();
+        Object.assign(p, { juntos: true, unico: false, efectos: [...new Set([...n.efectos, ...p.efectos.filter(x => x !== 'confeti')])] });
+        if (p.estilos.length < 2) p.estilos = n.estilos;
+      }
       p.estilos = p.estilos.filter(x => LT.estilos[x]);
-      if (!p.estilos.length) p.estilos = ['ventana'];
+      if (!p.estilos.length) p.estilos = LT.estilosMezcla.slice();
       p.efectos = p.efectos.filter(x => LT.efectos[x]);
       if (!LT.formatos[p.formato]) p.formato = '9:16';
       activo = LT.estilos[e.activo] ? e.activo : p.estilos[0];
@@ -866,7 +963,7 @@
       $('sp-dura').value = e.spDura || '3:30';
       if (p.fondo === 'foto') try { const s = localStorage.getItem('letrero:foto'); if (s) await ponFoto(await (await fetch(s)).blob()); } catch { p.fondo = 'estilo'; }
       if (p.fondo === 'foto' && !foto) p.fondo = 'estilo';
-    } else p.efectos = ['confeti'];
+    }
     if (e && e.p && !e.esMuestra) {
       esMuestra = false;
       const f = enClaude && e.fuente === 'youtube' ? 'archivo' : e.fuente || 'archivo';
@@ -878,6 +975,8 @@
     $('titulo').value = p.titulo;
     $('artista').value = p.artista;
     $('inicio').value = escribeMinuto(p.inicio);
+    $('firma').value = p.firma;
+    $('ver-titulo').checked = p.verTitulo;
     $('q-letra').value = esMuestra ? '' : [p.titulo, p.artista].filter(Boolean).join(' ');
     pintaEstilos();
     pintaEfectos();
@@ -890,9 +989,10 @@
     requestAnimationFrame(ciclo);
     const ro = new ResizeObserver(ajustar);
     ro.observe($('escena'));
-    Promise.all(LT.archivosFuente.map(([w, f]) => document.fonts.load(`${w} 40px "${f}"`, 'áñA'))).catch(() => {}).then(() => { LT.olvidar(); LT.olvidarAcomodos(); cambia(); pintaMinis(); pintaLetra(); });
+    if (!esMuestra && fuente === 'youtube' && location.protocol !== 'file:' && LT.idYouTube($('yt-link').value)) cargaYt(e.pos || p.inicio);
+    Promise.all(LT.archivosFuente.map(([w, f]) => document.fonts.load(`${w} 40px "${f}"`, 'áñA'))).catch(() => {}).then(() => { LT.olvidar(); LT.olvidarAcomodos(); LT.olvidarMezcla(); cambia(); pintaMinis(); pintaLetra(); });
   };
-  LT.prueba = { estado, saltar: t => saltar(t), get p() { return p; }, get musica() { return musica; }, get video() { return videoListo; } };
+  LT.prueba = { estado, saltar: t => saltar(t), get p() { return p; }, get musica() { return musica; }, get vista() { return vista; }, get video() { return videoListo; } };
   const hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) hot.snapshot(() => ({ ...estado(), foto: undefined }));
   if (hot && hot.ready) hot.ready(arranca); else arranca((hot && hot.data) || {});

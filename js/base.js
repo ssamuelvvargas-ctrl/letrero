@@ -202,6 +202,7 @@ const Letrero = window.Letrero = {};
 
   /* Dibuja una pieza una sola vez y la reutiliza. */
   LT.pieza = (clave, S, w, h, dibuja, borde = 0) => {
+    if (LT.midiendo) return null;   // solo se quiere saber cuánto ocupa
     const k = clave + '@' + S.toFixed(3);
     let p = guardados.get(k);
     if (p) { guardados.delete(k); guardados.set(k, p); return p; }
