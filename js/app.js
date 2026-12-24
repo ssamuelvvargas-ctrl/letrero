@@ -35,14 +35,34 @@
   // el celular cierra las pestañas sin avisar: lo pendiente se guarda al salir
   document.addEventListener('visibilitychange', () => { if (document.hidden && relojGuardar) guardaYa(); });
   addEventListener('pagehide', () => { if (relojGuardar) guardaYa(); });
-  /* La letra ya cuadrada de cada video de YouTube, para no volver a hacerlo. */
-  const videosGuardados = () => { try { return JSON.parse(localStorage.getItem('letrero:videos')) || {}; } catch { return {}; } };
+  /* La letra ya cuadrada de cada video de YouTube y de cada archivo, para no tener que hacerlo dos veces. */
+  let cambiando = false;     // ya suena otra canción, pero su letra todavía no llega
+  const cuadradas = () => { try { return JSON.parse(localStorage.getItem('letrero:videos')) || {}; } catch { return {}; } };
   const recuerdaVideo = () => {
-    if (!conYt() || esMuestra || !musica.id || p.ytMismo !== musica.id || !p.lineas.some(l => l.t != null)) return;
-    const v = videosGuardados(), ids = Object.keys(v).sort((a, b) => v[a].cuando - v[b].cuando);
-    v[musica.id] = { titulo: p.titulo, artista: p.artista, lineas: p.lineas, desfase: p.desfase, cuando: Date.now() };
-    while (ids.length > 30) delete v[ids.shift()];
+    const clave = conYt() ? (p.ytMismo === musica.id ? musica.id : '') : musica instanceof LT.Archivo && !musica.deMuestra && p.nombreMismo ? 'archivo:' + p.nombreMismo : '';
+    if (!clave || cambiando || esMuestra || !p.lineas.some(l => l.t != null)) return;
+    const v = cuadradas(), ids = Object.keys(v).sort((a, b) => v[a].cuando - v[b].cuando);
+    v[clave] = { titulo: p.titulo, artista: p.artista, lineas: p.lineas, desfase: p.desfase, cuando: Date.now() };
+    while (ids.length > 40) delete v[ids.shift()];
     try { localStorage.setItem('letrero:videos', JSON.stringify(v)); } catch { /* sin espacio */ }
+  };
+  /* Si ya se cuadró antes, se pone igual. La letra que la persona acaba de pegar va primero. */
+  const ponCuadrada = clave => {
+    const s = cuadradas()[clave];
+    if (!s || (letraSuelta && p.lineas.length)) return false;
+    esMuestra = letraSuelta = cambiando = false;
+    Object.assign(p, { titulo: s.titulo, artista: s.artista, lineas: s.lineas, desfase: s.desfase, inicio: 0 });
+    $('titulo').value = p.titulo;
+    $('artista').value = p.artista;
+    $('q-letra').value = [p.titulo, p.artista].filter(Boolean).join(' ');
+    $('resultados').replaceChildren();
+    marcada = elegida = -1;
+    quitaFoto();
+    ponInicio(0);
+    cambia();
+    pintaLetra();
+    aviso('Puse la letra como la habías dejado la última vez.', 5000);
+    return true;
   };
   const guardaFoto = () => { try { fotoDatos ? localStorage.setItem('letrero:foto', fotoDatos) : localStorage.removeItem('letrero:foto'); } catch { /* sin espacio */ } };
 
@@ -250,6 +270,7 @@
     const propias = letraSuelta && p.lineas.length ? p.lineas : [];
     letraSuelta = false;
     Object.assign(p, { titulo: d.titulo || p.titulo && propias.length && p.titulo || '', artista: d.artista || propias.length && p.artista || '', lineas: propias, desfase: 0, inicio: 0 });
+    cambiando = false;
     $('titulo').value = p.titulo;
     $('artista').value = p.artista;
     $('inicio').value = '0:00';
@@ -278,7 +299,7 @@
       if (buena) {
         usaResultado(buena, false);
         const otra = total && buena.dura && Math.abs(total - buena.dura) > 3;
-        aviso(`Puse la letra de «${buena.titulo}», de ${buena.artista}. ` + (otra ? 'Es de otra versión: si va corrida, toca «Aquí empieza a cantar» justo cuando entre la voz.' : 'Si no es esa, elige otra en Letra.'), 10000);
+        aviso(`Puse la letra de «${buena.titulo}», de ${buena.artista}. ` + (otra ? `Es de la versión de ${LT.reloj(buena.dura)} y ${fuente === 'youtube' ? 'tu video' : 'tu canción'} dura ${LT.reloj(total)}: toca «Aquí empieza a cantar» justo cuando entre la voz. Es solo la primera vez.` : 'Si no es esa, elige otra en Letra.'), otra ? 14000 : 9000);
       } else {
         irA('letra');
         aviso(!r.length ? 'No encontré la letra. Prueba escribiendo solo el título, o pégala.' : r.some(x => x.conTiempo) ? 'Encontré varias con ese nombre. Toca la tuya.' : 'Encontré la letra, pero sin tiempos. Elígela y márcalos.', 8000);
@@ -315,13 +336,16 @@
     try { await m.lista; } catch (e) { m.cerrar(); return aviso(e.message, 8000); }
     ponFuente('archivo');
     const mia = p.nombreMismo === f.name + f.size;
+    cambiando = !mia;
     if (!await ponMusica(m)) return;
     nombreAudio = f.name;
     $('nombre-audio').textContent = f.name + ', ' + LT.reloj(m.total);
     if (m.video) { quitaVideo(); p.fondo = 'foto'; pintaFondo(); cambia(); }
     if (mia && p.lineas.length) return;    // la misma canción de antes: se conserva todo lo hecho
     p.nombreMismo = f.name + f.size;
-    await cancionNueva(await LT.leerArchivo(f));
+    const vez = vuelta, sabida = ponCuadrada('archivo:' + p.nombreMismo), d = await LT.leerArchivo(f);
+    if (!sabida) return cancionNueva(d);
+    if (m.video) { p.fondo = 'foto'; pintaFondo(); cambia(); } else if (d.caratula) await ponFoto(d.caratula, true); else if (!enClaude) caratulaSola(vez);
   };
   $('f-audio').onchange = ev => { ponAudio(ev.target.files[0]); ev.target.value = ''; };
   for (const ev of ['dragenter', 'dragover', 'dragleave', 'drop']) addEventListener(ev, e => {
@@ -341,28 +365,17 @@
     aviso('Cargando el video…', 20000);
     ytAlto = d.alto;
     quitaVideo();
+    cambiando = p.ytMismo !== d.id;
     const m = new LT.YouTube(d.id, $('yt-caja')), carga = ponMusica(m, pos);
     ajustar();
     try { if (!await carga) return; } catch (e) { aviso(e.message, 9000); ponMusica(new LT.Reloj(210)); return ajustar(); }
     $('aviso').hidden = true;
     ajustar();
     const otro = p.ytMismo !== d.id;
-    const sabida = videosGuardados()[d.id];
-    if (otro && sabida) {
+    if (otro && ponCuadrada(d.id)) {
       p.ytMismo = d.id;
-      esMuestra = letraSuelta = false;
-      Object.assign(p, { titulo: sabida.titulo, artista: sabida.artista, lineas: sabida.lineas, desfase: sabida.desfase, inicio: 0 });
-      $('titulo').value = p.titulo;
-      $('artista').value = p.artista;
-      $('q-letra').value = [p.titulo, p.artista].filter(Boolean).join(' ');
-      $('resultados').replaceChildren();
-      marcada = elegida = -1;
-      quitaFoto();
-      ponInicio(d.t || 0);
-      cambia();
-      pintaLetra();
+      if (d.t) ponInicio(d.t);
       caratulaSola(vuelta);
-      aviso('Puse la letra como la habías dejado para este video.', 5000);
     } else if (otro || !p.lineas.length) {
       p.ytMismo = d.id;
       await cancionNueva(await m.datos());
@@ -501,7 +514,7 @@
     resumen();
     if (!dicho) return;
     const d = x.dura && totalCancion() && fuente !== 'spotify' ? totalCancion() - x.dura : 0;
-    aviso(!l.conTiempo ? 'Esta letra no trae tiempos: márcalos abajo.' : Math.abs(d) > 3 ? 'Esta letra es de una versión de ' + LT.reloj(x.dura) + '. Si va corrida, toca «Aquí empieza a cantar» justo cuando entre la voz.' : 'Letra lista.', 8000);
+    aviso(!l.conTiempo ? 'Esta letra no trae tiempos: márcalos abajo.' : Math.abs(d) > 3 ? `Esta letra es de la versión de ${LT.reloj(x.dura)} y ${fuente === 'youtube' ? 'tu video' : 'tu canción'} dura ${LT.reloj(totalCancion())}. Si va corrida, toca «Aquí empieza a cantar» justo cuando entre la voz.` : 'Letra lista.', 8000);
   };
   $('form-letra').onsubmit = async ev => {
     ev.preventDefault();
