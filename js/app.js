@@ -23,7 +23,7 @@
   };
 
   /* ---------- Guardar lo que la persona va armando ---------- */
-  const estado = () => ({ v: 3, p, fuente, esMuestra, nombreAudio, activo, panel, yt: $('yt-link').value, sp: $('sp-link').value, spDura: $('sp-dura').value, total: totalCancion(), pos: musica ? musica.tiempo : 0 });
+  const estado = () => ({ v: 4, p, fuente, esMuestra, nombreAudio, activo, panel, yt: $('yt-link').value, sp: $('sp-link').value, spDura: $('sp-dura').value, total: totalCancion(), pos: musica ? musica.tiempo : 0 });
   let relojGuardar, listo = false;
   const guardaYa = () => {
     clearTimeout(relojGuardar);
@@ -51,7 +51,7 @@
     const s = cuadradas()[clave];
     if (!s || (letraSuelta && p.lineas.length)) return false;
     esMuestra = letraSuelta = cambiando = false;
-    Object.assign(p, { titulo: s.titulo, artista: s.artista, lineas: s.lineas, desfase: s.desfase, inicio: 0 });
+    Object.assign(p, { titulo: s.titulo, artista: s.artista, lineas: LT.arreglaLetra(s.lineas, s.artista).lineas, desfase: s.desfase, inicio: 0 });
     $('titulo').value = p.titulo;
     $('artista').value = p.artista;
     $('q-letra').value = [p.titulo, p.artista].filter(Boolean).join(' ');
@@ -278,7 +278,7 @@
     marcada = elegida = -1;
     if (conVideo) { quitaFoto(); quitaVideo(); p.fondo = 'foto'; pintaFondo(); } else if (d.caratula) await ponFoto(d.caratula, true); else quitaFoto();
     if (d.letra && !propias.length) {
-      const l = LT.leerLetra(d.letra);
+      const l = LT.leerLetra(d.letra, p.artista);
       if (l.lineas.length > 2) { p.lineas = l.lineas; aviso('Tu archivo ya traía la letra.'); }
     }
     cambia();
@@ -498,8 +498,10 @@
     li.append(b);
     return li;
   }));
+  /* Lo que se le arregló a una letra para que se pueda leer, dicho en corto. */
+  const arreglada = l => (l.pegadas > 1 && l.mayusculas ? ' Separé las frases que venían pegadas y bajé las mayúsculas.' : l.pegadas > 1 ? ' Separé las frases que venían pegadas.' : l.mayusculas ? ' Venía toda en mayúsculas: la pasé a normal.' : '');
   const usaResultado = (x, dicho) => {
-    const l = LT.leerLetra(x.letra);
+    const l = LT.leerLetra(x.letra, x.artista);
     p.lineas = l.lineas;
     p.desfase = 0;
     if (!p.titulo || esMuestra) p.titulo = x.titulo;
@@ -514,7 +516,7 @@
     resumen();
     if (!dicho) return;
     const d = x.dura && totalCancion() && fuente !== 'spotify' ? totalCancion() - x.dura : 0;
-    aviso(!l.conTiempo ? 'Esta letra no trae tiempos: márcalos abajo.' : Math.abs(d) > 3 ? `Esta letra es de la versión de ${LT.reloj(x.dura)} y ${fuente === 'youtube' ? 'tu video' : 'tu canción'} dura ${LT.reloj(totalCancion())}. Si va corrida, toca «Aquí empieza a cantar» justo cuando entre la voz.` : 'Letra lista.', 8000);
+    aviso(!l.conTiempo ? 'Esta letra no trae tiempos: márcalos abajo.' : Math.abs(d) > 3 ? `Esta letra es de la versión de ${LT.reloj(x.dura)} y ${fuente === 'youtube' ? 'tu video' : 'tu canción'} dura ${LT.reloj(totalCancion())}. Si va corrida, toca «Aquí empieza a cantar» justo cuando entre la voz.` : 'Letra lista.' + arreglada(l), 8000);
   };
   $('form-letra').onsubmit = async ev => {
     ev.preventDefault();
@@ -525,7 +527,7 @@
     try { const r = await (misma ? LT.buscarLetra(p.titulo, p.artista, total) : LT.buscarLetra(q, '', total)); pintaResultados(r); r.length ? ($('aviso').hidden = true) : aviso('No encontré esa letra. Prueba solo con el título, o pégala.'); } catch (e) { aviso(red(e), 6000); }
   };
   const usaTexto = s => {
-    const l = LT.leerLetra(s);
+    const l = LT.leerLetra(s, p.artista);
     if (!l.lineas.length) return aviso('Pega primero la letra.');
     p.lineas = l.lineas;
     p.desfase = 0;
@@ -545,7 +547,7 @@
     cambia();
     pintaLetra();
     irA('letra');
-    aviso(l.conTiempo ? 'Letra lista, con sus tiempos.' : 'Letra lista. Falta marcar los tiempos.');
+    aviso((l.conTiempo ? 'Letra lista, con sus tiempos.' : 'Letra lista. Falta marcar los tiempos.') + arreglada(l), 7000);
   };
   /* Sin archivo ni video no se sabe cuánto dura: al menos hasta la última línea. */
   const alargaReloj = () => {
@@ -991,10 +993,12 @@
     for (const x of LT.letras) { const c = chips[x.id], k = p.letras.indexOf(x.id); if (c.s.textContent !== ejemplo()) { c.s.textContent = ejemplo(); if (c.lista) c.cabe(); } c.b.setAttribute('aria-pressed', k >= 0); numera(c.b, k, n > 1); }
     pulsa($('caso'), p.caso);
     $('tamano').value = p.tamano;
+    $('ajusta').checked = p.ajusta;
   };
   $('modo-fuentes').onclick = ev => { const v = ev.target.dataset.v; if (!v) return; modoMias = v === 'mias'; if (v !== 'mias' || p.letras.length === LT.letras.length) p.letras = v === 'todas' ? LT.letras.map(x => x.id) : []; pintaFuentes(); cambia(); };
   $('caso').onclick = ev => { const v = ev.target.dataset.v; if (v != null) { p.caso = v; pintaFuentes(); cambia(); } };
   $('tamano').oninput = ev => { p.tamano = +ev.target.value; cambia(); };
+  $('ajusta').onchange = ev => { p.ajusta = ev.target.checked; cambia(); };
 
   /* ---------- Efectos ---------- */
   const minisEf = {}, minisEn = {};
@@ -1241,6 +1245,11 @@
         // antes había un solo tipo de letra a la vez, y la mezcla del comienzo no traía los estilos nuevos
         if (p.letra) p.letras = [p.letra];
         if (p.estilos.join() === 'marco,clasica,brillo,ventana,notas,karaoke,terminal,chat') p.estilos = LT.estilosMezcla.slice();
+      }
+      if ((e.v || 1) < 4) {
+        // las letras guardadas antes traían varias frases pegadas y todo en mayúsculas
+        const l = LT.arreglaLetra(p.lineas, p.artista, e.total);
+        if (l.pegadas || l.mayusculas) { p.lineas = l.lineas; setTimeout(() => aviso('Arreglé tu letra para que se lea.' + arreglada(l), 9000), 1200); }
       }
       delete p.letra;
       p.letras = (p.letras || []).filter(id => LT.letras.some(x => x.id === id));

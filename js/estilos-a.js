@@ -123,7 +123,7 @@
       iconoAviso(g, l.intro ? 'info' : elige(['alerta', 'info', 'error', 'pregunta'], l.n, 9), pad + ic / 2, tb + cuerpoAlto / 2 + 0.6 * U, ic * 0.46);
       g.fillStyle = P.tinta;
       g.font = tipo(q.tam, f.fam, f.peso);
-      renglones(g, q.filas, pad * 1.9 + ic, tb + (cuerpoAlto - q.alto) / 2 + 0.6 * U, q.tam, 1.2);
+      renglones(g, q.filas, pad * 1.9 + ic, tb + (cuerpoAlto - q.alto) / 2 + 0.6 * U, q.tam, q.alt);
       // botones
       nombres.forEach((t, k) => {
         const x = bx + k * (bw + hueco);
@@ -145,7 +145,7 @@
         g.fillText(t, x + bw / 2, by + bh / 2 + 0.2 * U);
       });
     }, 6 * U);
-    return { p, w, h, boton: { x: bx, y: by, w: bw, h: bh } };
+    return { p, w, h, tam: q.tam, boton: { x: bx, y: by, w: bw, h: bh } };
   };
 
   const cursor = (c, x, y, k) => {
@@ -282,6 +282,7 @@
   };
 
   /* ================= Notas adhesivas ================= */
+  const textoNota = (c, e, l, q) => LT.cuadrar(c, l.texto, { ...e.letra('gochi', 400, l.n), ancho: q * 0.82, alto: q * 0.62, max: q * 0.19 * e.k, min: q * 0.05, alt: 1.04 });
   const hacerNota = (c, e, l, q) => {
     const P = e.pal, f = e.letra('gochi', 400, l.n), color = P.notas[(l.n + P.notas.length) % P.notas.length];
     return pieza(`nota|${P.nombre}|${l.n}|${l.texto}|${q.toFixed(0)}|${e.marca}`, e.S, q, q, g => {
@@ -323,7 +324,7 @@
       g.lineTo(q - doblez * 0.1, q - doblez * 0.98);
       g.fill();
       // texto
-      const t = LT.cuadrar(g, l.texto, { ...f, ancho: q * 0.82, alto: q * 0.62, max: q * 0.19 * e.k, min: q * 0.05, alt: 1.04 });
+      const t = textoNota(g, e, l, q);
       g.fillStyle = P.tinta;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
@@ -331,7 +332,7 @@
       const y0 = q * 0.5 - t.alto / 2 + q * 0.01;
       t.filas.forEach((r, k) => {
         g.save();
-        g.translate(q / 2 + (azar(l.n, k, 4) - 0.5) * q * 0.02, y0 + t.tam * 1.04 * (k + 0.5));
+        g.translate(q / 2 + (azar(l.n, k, 4) - 0.5) * q * 0.02, y0 + t.tam * t.alt * (k + 0.5));
         g.rotate((azar(l.n, k, 5) - 0.5) * 0.035);
         g.fillText(r, 0, 0);
         g.restore();
@@ -449,14 +450,14 @@
   };
   /* Una terminal pequeña por línea, regadas por la pantalla. */
   const terminalSuelta = (c, e, l, n, seg, voz, centro) => {
-    const P = e.pal, w = Math.min(82 * U, e.W - 8 * U), tb = 6.2 * U, f = e.letra('mono', 700, l.n), tam = 5.8 * U * e.k, alt = tam * 1.34, ancho = w - 6 * U;
+    const P = e.pal, w = Math.min(82 * U, e.W - 8 * U), tb = 6.2 * U, f = e.letra('mono', 700, l.n), tam = 5.8 * U * e.k, alt = tam * Math.max(1.34, LT.altoDe(f.fam, f.peso) * 0.86), ancho = w - 6 * U;
     const texto = l.intro ? 'play ' + (e.titulo || l.texto) : l.texto, total = texto.length, orden = k => [['~', P.ruta], ['$ ', P.texto], [l.intro ? '' : 'echo ', P.texto], [(l.intro ? '' : '"') + texto.slice(0, k) + (k > total && !l.intro ? '"' : ''), P.letra]];
     c.font = tipo(tam, f.fam, f.peso);
     const todas = [];
     tecleo(c, todas, ancho, orden(total + 1));
     if (!l.intro) tecleo(c, todas, ancho, [[texto, P.texto]]);
     const h = tb + todas.length * alt + 4.4 * U;
-    if (centro === 'medir') return { w, h };
+    if (centro === 'medir') return { w, h, tam };
     const q = centro || LT.sitio(e, n, w, h, 2 * U), x = q.x - w / 2, y = q.y - h / 2;
     const k = Math.floor(lim(seg / Math.min(voz * 0.82, total * 0.075 + 0.25)) * (total + 1)), filas = [];
     c.save();
@@ -487,7 +488,7 @@
       { nombre: 'Clara', mesa: ['#F25C54', '#F7B267'], fondo: '#FFFFFF', barra: '#E3E5E8', usuario: '#1E7F3C', ruta: '#1F5FC9', texto: '#20232A', letra: '#B5179E', tenue: '#8A9099' }
     ],
     dibuja(c, e) {
-      const P = e.pal, { W, H, i, s, voz } = e, m = 3.6 * U, tb = 7 * U, f = e.letra('mono', 700), tam = 5.3 * U * e.k, alt = tam * 1.36;
+      const P = e.pal, { W, H, i, s, voz } = e, m = 3.6 * U, tb = 7 * U, f = e.letra('mono', 700), tam = 5.3 * U * e.k, alt = tam * Math.max(1.36, LT.altoDe(f.fam, f.peso) * 0.86);
       if (e.libre) {
         ponCapa(c, capa('terminal-suelta', `${P.nombre}|${e.tramo}|${i}|${e.version}|${e.fotoId}`, e, g => {
           LT.fondo(g, e, () => { g.fillStyle = LT.degradado(g, 0, 0, W, H, ...P.mesa); g.fillRect(0, 0, W, H); });
@@ -565,7 +566,7 @@
       g.textBaseline = 'middle';
       g.textAlign = 'left';
       g.font = tipo(q.tam, f.fam, f.peso);
-      renglones(g, q.filas, px, py, q.tam, 1.22);
+      renglones(g, q.filas, px, py, q.tam, q.alt);
       g.globalAlpha = 0.72;
       g.font = tipo(2.6 * U, 'figtree', 500);
       g.textAlign = 'right';
@@ -584,7 +585,7 @@
         }
       }
     }, 3 * U);
-    return { p, w, h };
+    return { p, w, h, tam: q.tam };
   };
 
   estilos.chat = {
@@ -763,9 +764,9 @@
       g.fillText(l.intro ? 'Suena ahora' : app.n, pad + ic + 2.6 * U, pad + 1.9 * U);
       g.fillStyle = P.tinta;
       g.font = tipo(q.tam, f.fam, f.peso);
-      renglones(g, q.filas, pad + ic + 2.6 * U, pad + 4.8 * U, q.tam, 1.16);
+      renglones(g, q.filas, pad + ic + 2.6 * U, pad + 4.8 * U, q.tam, q.alt);
     }, 5 * U);
-    return { p, w, h };
+    return { p, w, h, tam: q.tam };
   };
 
   estilos.avisos = {
@@ -830,7 +831,7 @@
   /* ================= Recibo ================= */
   /* Un tiquete por línea, regados por la pantalla. */
   const hacerTiquete = (c, e, l) => {
-    const P = e.pal, f = e.letra('caja', 400, l.n), w = Math.min(68 * U, e.W - 10 * U), pad = 3.8 * U, texto = l.texto.toLocaleUpperCase('es');
+    const P = e.pal, f = e.letra('caja', 400, l.n), w = Math.min(68 * U, e.W - 10 * U), pad = 3.8 * U, texto = LT.may(l.texto, f);
     const q = LT.cuadrar(c, texto, { ...f, ancho: w - 2 * pad, alto: 40 * U, max: 8 * U * e.k, min: 3.4 * U, alt: 1.16, parejo: false });
     const y0 = 9.4 * U, h = y0 + q.alto + 10.5 * U;
     const p = pieza(`tiq|${P.nombre}|${l.n}|${l.texto}|${e.marca}`, e.S, w, h, g => {
@@ -854,7 +855,7 @@
       g.beginPath(); g.moveTo(pad, 7.4 * U); g.lineTo(w - pad, 7.4 * U); g.stroke(); g.setLineDash([]);
       g.textAlign = 'left';
       g.font = tipo(q.tam, f.fam, f.peso);
-      renglones(g, q.filas, pad, y0, q.tam, 1.16);
+      renglones(g, q.filas, pad, y0, q.tam, q.alt);
       let bx = pad;
       for (let k = 0; bx < w - pad - U; k++) { const a = (0.3 + azar(l.n + 3, k, 77) * 0.9) * U; g.fillRect(bx, h - 8 * U, a, 5.4 * U); bx += a + (0.3 + azar(l.n + 3, k, 78) * 0.7) * U; }
     }, 5 * U);
@@ -871,7 +872,7 @@
     ],
     dibuja(c, e) {
       const P = e.pal, { W, H, i, s, voz, lineas } = e, w = Math.min(86 * U, W - 9 * U), x = (W - w) / 2, pad = 4.4 * U, ranura = H - 13 * U;
-      const f = e.letra('caja', 400), tam = 6 * U * e.k, alt = tam * 1.2;
+      const f = e.letra('caja', 400), tam = 6 * U * e.k, alt = tam * Math.max(1.2, LT.altoDe(f.fam, f.peso) * 0.86);
       c.drawImage(capa('recibo-mesa', P.nombre + e.fotoId, e, g => {
         LT.fondo(g, e, () => {
           g.fillStyle = P.mesa;
@@ -901,7 +902,7 @@
         c.font = tipo(t.q.tam, f.fam, f.peso);
         t.q.filas.forEach((r, j) => {
           const p = lim(lim((s - 0.25) / Math.max(0.4, voz - 0.25)) * t.q.filas.length - j);
-          if (p > 0) c.fillRect(-t.w / 2 + t.pad - 0.7 * U, -t.h / 2 + t.y0 + t.q.tam * 1.16 * (j + 0.08), (c.measureText(r).width + 1.4 * U) * p, t.q.tam);
+          if (p > 0) c.fillRect(-t.w / 2 + t.pad - 0.7 * U, -t.h / 2 + t.y0 + t.q.tam * (t.q.alt * (j + 0.5) - 0.5), (c.measureText(r).width + 1.4 * U) * p, t.q.tam);
         });
         c.restore();
         return;
@@ -927,7 +928,7 @@
         if (l.intro) continue;
         const ahora = n === i;
         c.font = tipo(tam, f.fam, f.peso);
-        const g = LT.partir(c, l.texto.toLocaleUpperCase('es'), w - 2 * pad - 13 * U);
+        const g = LT.partir(c, LT.may(l.texto, f), w - 2 * pad - 13 * U);
         const antes = filas.reduce((a, r) => a + r.alto, 0);
         g.forEach((r, k) => pone(alt, y => {
           c.font = tipo(tam, f.fam, f.peso);
@@ -1018,5 +1019,5 @@
   };
 
   /* Las piezas de cada estilo, para poner varias en una misma pantalla. */
-  LT.hacer = { ventana: hacerVentana, nota: hacerNota, terminal: terminalSuelta, globo: hacerGlobo, aviso: hacerAviso, tiquete: hacerTiquete };
+  LT.hacer = { ventana: hacerVentana, nota: hacerNota, textoNota, terminal: terminalSuelta, globo: hacerGlobo, aviso: hacerAviso, tiquete: hacerTiquete };
 })();

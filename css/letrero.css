@@ -248,5 +248,9 @@ details textarea{margin-bottom:8px}
 .aviso-abajo .aviso{position:fixed;top:auto;bottom:max(14px,env(safe-area-inset-bottom))}
 #resultados:empty{display:none}
 .marca{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:400;cursor:pointer}
-.marca input{width:22px;height:22px;margin:0;accent-color:var(--acento)}
+.marca input{width:22px;height:22px;margin:0;accent-color:var(--acento);flex:none}
+.marca small{display:block;font-size:13px;line-height:1.35;color:var(--tenue)}
+#zona-ajusta{margin-top:-8px}
+#zona-ajusta span{font-weight:600;font-size:15px}
+#zona-ajusta small{font-weight:400}
 .escondido{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}

@@ -144,14 +144,35 @@ const Letrero = window.Letrero = {};
   LT.tipo = (tam, fam, peso = 400) => `${peso} ${(tam * (AJUSTE[fam] || 1)).toFixed(2)}px ${F[fam] || fam}`;
 
   /* Con qué tipo va cada línea: el del estilo o, si la persona eligió uno o varios, los suyos por turnos. */
-  LT.quienEscribe = p => {
-    const suyas = (p.letras || []).map(id => porId.get(id)).filter(Boolean), L = suyas.length;
+  LT.quienEscribe = (p, lineas) => {
+    const suyas = (p.letras || []).map(id => porId.get(id)).filter(Boolean), claras = suyas.filter(x => !ADORNO.has(x.id)), largas = new Set(p.ajusta === false || !claras.length ? [] : (lineas || []).filter(l => l.texto.length > 24).map(l => l.n));
     return (fam, peso = 400, n = 0) => {
-      if (!L) return { fam, peso };
+      if (!suyas.length) return { fam, peso };
+      // en una línea larga, los de adorno le ceden el turno a uno que se lea
+      const l = largas.has(n) ? claras : suyas, L = l.length;
       n = Math.max(0, n);
-      const x = suyas[(n + Math.floor(n / L)) % L];
+      const x = l[(n + Math.floor(n / L)) % L];
       return { fam: x.id, peso: x.peso };
     };
+  };
+  /* Estos solo se entienden en letras grandes y pocas palabras. */
+  const ADORNO = new Set('gala,fina,cafeteria,firma,garabato,rayada,gotica,pirata,rayas,volumen,caja3d,pintura,danada,terror,goteo,chicle,veloz,vaquera,teatro,cuadrada,arcade'.split(','));
+  /* Las cursivas y la gótica en mayúsculas corridas no se entienden: van como una frase normal. */
+  const SIN_MAYUS = new Set('lobster,baile,playa,pincel,firma,cafeteria,gala,fina,gotica'.split(','));
+  LT.sinMayusculas = fam => SIN_MAYUS.has(fam);
+  LT.may = (texto, f) => (SIN_MAYUS.has(f && f.fam) ? texto : texto.toLocaleUpperCase('es'));
+  /* Alto de un renglón de cada tipo, con tildes y colas, medido en tamaños de letra: los de adorno necesitan más aire para no encimarse. */
+  const altos = new Map();
+  let regla;
+  LT.altoDe = (fam, peso) => {
+    const k = fam + '|' + peso;
+    let v = altos.get(k);
+    if (v == null) {
+      regla = regla || LT.lienzo(1, 1).getContext('2d');
+      regla.font = LT.tipo(100, fam, peso);
+      altos.set(k, v = (regla.measureText('ÁÑflhk').actualBoundingBoxAscent + regla.measureText('gjpqy').actualBoundingBoxDescent) / 100);
+    }
+    return v;
   };
 
   /* Los tipos se bajan solo cuando algo los usa. `pideFuentes` dice si faltaba alguno y ya llegó: entonces hay que volver a dibujar. */
@@ -227,7 +248,7 @@ const Letrero = window.Letrero = {};
   /* El tamaño más grande con el que el texto cabe en la caja. */
   LT.cuadrar = (c, texto, o) => {
     const palabras = String(texto).split(/\s+/).filter(Boolean);
-    const alt = o.alt || 1.15;
+    const alt = Math.max(o.alt || 1.15, LT.altoDe(o.fam, o.peso) * 0.86);
     let tam = o.max;
     for (;;) {
       c.font = LT.tipo(tam, o.fam, o.peso);
@@ -236,7 +257,7 @@ const Letrero = window.Letrero = {};
       const cabe = filas.length * tam * alt <= o.alto && filas.length <= (o.filas || 99);
       if ((entera && cabe) || tam <= o.min) {
         const f = o.parejo === false ? filas : parejo(c, texto, o.ancho);
-        return { tam, filas: f, alto: f.length * tam * alt, ancho: Math.max(...f.map(x => c.measureText(x).width)) };
+        return { tam, alt, filas: f, alto: f.length * tam * alt, ancho: Math.max(...f.map(x => c.measureText(x).width)) };
       }
       tam = Math.max(o.min, tam * 0.94);
     }
@@ -372,6 +393,7 @@ const Letrero = window.Letrero = {};
     for (const p of capas.values()) p.cv.width = p.cv.height = 0;
     guardados.clear();
     capas.clear();
+    altos.clear();
     ocupan = 0;
   };
 

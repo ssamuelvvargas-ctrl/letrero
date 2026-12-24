@@ -10,7 +10,7 @@
   const de = (lista, l) => lista[((l.n % lista.length) + lista.length) % lista.length];
   /* Acomoda un texto en una caja medida en unidades. */
   const mide = (c, e, texto, f, ancho, alto, max, alt = 1.16, mas) => LT.cuadrar(c, texto, { ...f, ancho: ancho * U, alto: alto * U, max: max * U * e.k, min: 2.4 * U, alt, ...mas });
-  const renglones = (g, q, f, x, y, alt, que = 'fillText') => { g.font = tipo(q.tam, f.fam, f.peso); g.textBaseline = 'middle'; q.filas.forEach((r, k) => g[que](r, x, y + q.tam * alt * (k + 0.5))); };
+  const renglones = (g, q, f, x, y, alt, que = 'fillText') => { g.font = tipo(q.tam, f.fam, f.peso); g.textBaseline = 'middle'; q.filas.forEach((r, k) => g[que](r, x, y + q.tam * (q.alt || alt) * (k + 0.5))); };
   /* Muestra un texto ya dibujado renglón por renglón, como si se fuera escribiendo. */
   const revela = (c, p, N, x, y, w, alto, k) => {
     if (k >= 1) return pon(c, p, 0, 0);
@@ -94,7 +94,7 @@
 
   /* ================= Cuaderno ================= */
   const hacerCuaderno = (c, e, l) => {
-    const P = e.pal, f = varia(e, l, 11, [['cuaderno', 400], ['apuntes', 400], ['gochi', 400], ['lapiz', 400]]), q = mide(c, e, l.texto, f, 50, 34, 6.6, 1.3), paso = q.tam * 1.3;
+    const P = e.pal, f = varia(e, l, 11, [['cuaderno', 400], ['apuntes', 400], ['gochi', 400], ['lapiz', 400]]), q = mide(c, e, l.texto, f, 50, 34, 6.6, 1.3), paso = q.tam * q.alt;
     const w = Math.max(48 * U, q.ancho + 17 * U), h = 9.5 * U + q.alto + paso * 0.9, clave = `${P.nombre}|${l.n}|${l.texto}|${e.marca}`;
     const p = pieza('cuaderno|' + clave, e.S, w, h, g => {
       sombra(g, e.S, 'rgba(0,0,0,.34)', 2.6 * U, 0, 1.2 * U);
@@ -135,26 +135,26 @@
   /* ================= Foto instantánea ================= */
   const ICONO = [(g, x, y, r) => { LT.corazon(g, x, y, r); g.fill(); }, (g, x, y, r) => LT.nota(g, x, y, r), (g, x, y, r) => { estrella(g, x, y, r); g.fill(); }, (g, x, y, r) => { g.beginPath(); g.arc(x, y, r * 0.8, 0, TAU); g.fill(); }];
   const hacerInstante = (c, e, l) => {
-    const P = e.pal, f = varia(e, l, 23, [['caveat', 700], ['marcador', 400], ['apuntes', 400]]), w = 52 * U, q = mide(c, e, l.texto, f, 45, 17, 6.4, 1.06), h = 41 * U + Math.max(13 * U, q.alto + 4 * U);
+    const P = e.pal, f = varia(e, l, 23, [['caveat', 700], ['marcador', 400], ['apuntes', 400]]), w = 52 * U, fh = (l.texto.length > 26 ? 24 : 37) * U, q = mide(c, e, l.texto, f, 46, 27, 6.6, 1.06), h = fh + 4 * U + Math.max(13 * U, q.alto + 4 * U);
     const p = pieza(`instante|${P.nombre}|${l.n}|${l.texto}|${e.marca}`, e.S, w, h, g => {
       sombra(g, e.S, 'rgba(0,0,0,.42)', 3 * U, 0, 1.3 * U);
       g.fillStyle = P.marco;
       caja(g, 0, 0, w, h, 0.7 * U); g.fill();
       sinSombra(g);
-      g.fillStyle = degradado(g, 3 * U, 3 * U, w - 3 * U, 40 * U, ...de(P.cielos, l));
-      g.fillRect(3 * U, 3 * U, w - 6 * U, 37 * U);
+      g.fillStyle = degradado(g, 3 * U, 3 * U, w - 3 * U, fh + 3 * U, ...de(P.cielos, l));
+      g.fillRect(3 * U, 3 * U, w - 6 * U, fh);
       g.fillStyle = 'rgba(255,255,255,.88)';
-      de(ICONO, l)(g, w / 2, 21.5 * U, 8.6 * U);
+      de(ICONO, l)(g, w / 2, 3 * U + fh / 2, fh * 0.232);
       g.fillStyle = P.tinta;
       g.textAlign = 'center';
-      renglones(g, q, f, w / 2, 40.6 * U + (h - 41.4 * U - q.alto) / 2, 1.06);
+      renglones(g, q, f, w / 2, fh + 3.6 * U + (h - fh - 4.4 * U - q.alto) / 2, 1.06);
     }, 5 * U);
-    return { p, w, h };
+    return { p, w, h, fh, tam: q.tam };
   };
   objetos.instante = {
     simple: true, mide: hacerInstante,
     pinta(c, e, l, o) {
-      const v = hacerInstante(c, e, l), k = sale(o.s / 0.28), x = -v.w / 2 + 3 * U, y = -v.h / 2 + 3 * U, a = v.w - 6 * U, b = 37 * U;
+      const v = hacerInstante(c, e, l), k = sale(o.s / 0.28), x = -v.w / 2 + 3 * U, y = -v.h / 2 + 3 * U, a = v.w - 6 * U, b = v.fh;
       c.rotate((1 - k) * -0.3);
       c.scale(mezcla(1.5, 1, k), mezcla(1.5, 1, k));
       c.globalAlpha *= lim(o.s / 0.09);
@@ -214,7 +214,7 @@
       for (const x of [0.3, 0.4, 0.6, 0.7]) { g.beginPath(); g.arc(w * x, h - (x === 0.3 || x === 0.7 ? 3.4 : 4.6) * U, 1.1 * U, 0, TAU); g.fill(); }
       for (const [x, y] of [[2.3, 2.3], [w / U - 2.3, 2.3], [2.3, h / U - 2.3], [w / U - 2.3, h / U - 2.3]]) { g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.arc(x * U, y * U, 0.95 * U, 0, TAU); g.fill(); g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect((x - 0.6) * U, (y - 0.12) * U, 1.2 * U, 0.24 * U); }
     }, 5 * U);
-    return { p, w, h };
+    return { p, w, h, tam: q.tam };
   };
   objetos.casete = {
     simple: true, mide: hacerCasete,
@@ -253,7 +253,7 @@
 
   /* ================= Boleta de concierto ================= */
   const hacerBoleta = (c, e, l) => {
-    const P = e.pal, f = varia(e, l, 37, [['cartel', 400], ['urbana', 900], ['alegre', 400]]), texto = l.texto.toLocaleUpperCase('es'), q = mide(c, e, texto, f, 56, 19, 9.4, 1.04), w = 86 * U, h = Math.max(33 * U, q.alto + 17 * U), corte = 67 * U;
+    const P = e.pal, f = varia(e, l, 37, [['cartel', 400], ['urbana', 900], ['alegre', 400]]), texto = LT.may(l.texto, f), q = mide(c, e, texto, f, 56, 19, 9.4, 1.04), w = 86 * U, h = Math.max(33 * U, q.alto + 17 * U), corte = 67 * U;
     const p = pieza(`boleta|${P.nombre}|${l.n}|${l.texto}|${e.marca}`, e.S, w, h, g => {
       g.fillStyle = degradado(g, 0, 0, w, h, ...P.fondo);
       caja(g, 0, 0, w, h, 1.6 * U); g.fill();
@@ -277,7 +277,7 @@
       for (let y2 = 3.6 * U; y2 < h - 3 * U; y2 += 2.2 * U) { g.beginPath(); g.arc(corte, y2, 0.5 * U, 0, TAU); g.fill(); }
       for (const [x, y2] of [[corte, 0], [corte, h], [0, h / 2], [w, h / 2]]) { g.beginPath(); g.arc(x, y2, 2.2 * U, 0, TAU); g.fill(); }
     }, 1 * U);
-    return { p, w, h };
+    return { p, w, h, tam: q.tam };
   };
   objetos.boleta = simple(hacerBoleta, (c, v, o) => { const k = sale(o.s / 0.3); pon(c, v.p, (1 - k) * 40 * U, 0, (1 - k) * 0.25, 1, lim(o.s / 0.08)); });
   estilos.boleta = {
@@ -289,7 +289,7 @@
 
   /* ================= Sello ================= */
   const hacerSello = (c, e, l) => {
-    const P = e.pal, f = varia(e, l, 43, [['alfa', 400], ['elite', 400], ['pesada', 400]]), texto = l.texto.toLocaleUpperCase('es'), q = mide(c, e, texto, f, 56, 30, 8.6, 1.12), w = q.ancho + 11 * U, h = q.alto + 9 * U;
+    const P = e.pal, f = varia(e, l, 43, [['alfa', 400], ['elite', 400], ['pesada', 400]]), texto = LT.may(l.texto, f), q = mide(c, e, texto, f, 56, 30, 8.6, 1.12), w = q.ancho + 11 * U, h = q.alto + 9 * U;
     const p = pieza(`sello|${P.nombre}|${l.n}|${l.texto}|${e.marca}`, e.S, w, h, g => {
       const t = LT.lienzo(w * e.S, h * e.S), s = t.getContext('2d');
       s.scale(e.S, e.S);
@@ -311,7 +311,7 @@
       LT.grano(g, 0, 0, w, h, 260, ['rgba(80,50,20,.1)', 'rgba(255,255,255,.2)'], 0.5 * U, l.n + 5);
       g.drawImage(t, 0, 0, w, h);
     }, 4 * U);
-    return { p, w, h };
+    return { p, w, h, tam: q.tam };
   };
   objetos.sello = simple(hacerSello, (c, v, o) => { const k = sale(o.s / 0.13), g = o.s > 0.13 ? Math.exp(-(o.s - 0.13) * 16) : 0; pon(c, v.p, Math.sin(o.s * 90) * g * 0.8 * U, 0, 0, mezcla(2.1, 1, k), lim(o.s / 0.06)); });
   estilos.sello = {
@@ -363,7 +363,7 @@
   };
   objetos.tiza = {
     mide: hacerTiza,
-    pinta(c, e, l, o) { const v = hacerTiza(c, e, l); pon(c, v.p, 0, 0, 0, mezcla(0.92, 1, sale(o.s / 0.16)), lim(o.s / 0.08)); revela(c, v.t, v.q.filas.length, 2 * U, (v.h - v.q.alto) / 2 + 0.6 * U, v.w - 4 * U, v.q.tam * 1.14, (o.s - 0.05) / (o.voz * 0.75)); }
+    pinta(c, e, l, o) { const v = hacerTiza(c, e, l); pon(c, v.p, 0, 0, 0, mezcla(0.92, 1, sale(o.s / 0.16)), lim(o.s / 0.08)); revela(c, v.t, v.q.filas.length, 2 * U, (v.h - v.q.alto) / 2 + 0.6 * U, v.w - 4 * U, v.q.tam * v.q.alt, (o.s - 0.05) / (o.voz * 0.75)); }
   };
   estilos.tiza = {
     nombre: 'Tablero de tiza', suelto: true, fuentes: ['apuntes', 'marcador', 'historieta'],
@@ -387,7 +387,7 @@
       g.strokeStyle = '#0E0E12'; g.lineWidth = q.tam * 0.27; renglones(g, q, f, w / 2 + 0.5 * U, y0 + 0.6 * U, 1.12, 'strokeText');
       g.strokeStyle = '#fff'; g.lineWidth = q.tam * 0.2; renglones(g, q, f, w / 2, y0, 1.12, 'strokeText');
       g.strokeStyle = '#0E0E12'; g.lineWidth = q.tam * 0.085; renglones(g, q, f, w / 2, y0, 1.12, 'strokeText');
-      q.filas.forEach((r, k) => { const y = y0 + q.tam * 1.12 * k; g.fillStyle = degradado(g, 0, y, 0, y + q.tam * 1.12, a, b); g.font = tipo(q.tam, f.fam, f.peso); g.textBaseline = 'middle'; g.fillText(r, w / 2, y + q.tam * 0.56); });
+      q.filas.forEach((r, k) => { const y = y0 + q.tam * q.alt * (k + 0.5); g.fillStyle = degradado(g, 0, y - q.tam * 0.56, 0, y + q.tam * 0.56, a, b); g.font = tipo(q.tam, f.fam, f.peso); g.textBaseline = 'middle'; g.fillText(r, w / 2, y); });
     }, 5 * U);
     return { p, w, h, q, color: b };
   };
@@ -418,7 +418,7 @@
 
   /* ================= Cartelera ================= */
   const hacerCartelera = (c, e, l) => {
-    const P = e.pal, f = varia(e, l, 59, [['cartel', 400], ['anton', 400]]), texto = l.texto.toLocaleUpperCase('es'), q = mide(c, e, texto, f, 60, 36, 9.6, 1.24, { parejo: true }), w = 74 * U, h = q.alto + 17 * U, alt = q.tam * 1.24, y0 = 12.4 * U;
+    const P = e.pal, f = varia(e, l, 59, [['cartel', 400], ['anton', 400]]), texto = LT.may(l.texto, f), q = mide(c, e, texto, f, 60, 36, 9.6, 1.24, { parejo: true }), w = 74 * U, h = q.alto + 17 * U, alt = q.tam * q.alt, y0 = 12.4 * U;
     const p = pieza(`cartelera|${P.nombre}|${l.n}|${l.texto}|${e.marca}`, e.S, w, h, g => {
       sombra(g, e.S, P.halo, 5 * U);
       g.fillStyle = P.marco;
@@ -448,7 +448,7 @@
         [...r].forEach((s, j) => { const a = g.measureText(s).width; g.save(); g.translate(x + a / 2, y0 + alt * (k + 0.52) + (azar(l.n + 8, k * 40 + j, 37) - 0.5) * 0.7 * U); g.rotate((azar(l.n + 8, k * 40 + j, 38) - 0.5) * 0.05); g.fillStyle = azar(l.n + 8, k * 40 + j, 39) > 0.9 ? P.otra : P.tinta; g.fillText(s, -a / 2, 0); g.restore(); x += a; });
       });
     }, 7 * U);
-    return { p, w, h };
+    return { p, w, h, tam: q.tam };
   };
   objetos.cartelera = {
     simple: true, mide: hacerCartelera,
@@ -521,7 +521,7 @@
     const clave = `${P.nombre}|${l.n}|${l.texto}|${e.marca}`, prepara = g => { g.fillStyle = P.letra; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = tipo(a * 1.22, f.fam, f.peso); };
     const vacio = pieza('salidas0|' + clave, e.S, w, h, pintaFondo, 5 * U);
     const p = pieza('salidas|' + clave, e.S, w, h, g => { pintaFondo(g); prepara(g); q.filas.forEach((r, y) => [...r].forEach((s, x) => s !== ' ' && pon1(g, s, x, y))); corte(g); }, 5 * U);
-    return { p, vacio, w, h, q, prepara, pon1, corte };
+    return { p, vacio, w, h, tam: a * 1.15, q, prepara, pon1, corte };
   };
   objetos.salidas = {
     mide: hacerSalidas,
@@ -547,7 +547,7 @@
   /* ================= Oferta ================= */
   const GRITOS = ['¡OFERTA!', '¡SOLO HOY!', '¡LLÉVELO YA!', '¡PRECIO LOCO!', '¡ÚLTIMAS!'];
   const hacerOferta = (c, e, l) => {
-    const P = e.pal, f = varia(e, l, 61, [['pesada', 400], ['caricatura', 400], ['urbana', 900]]), texto = l.texto.toLocaleUpperCase('es'), q = mide(c, e, texto, f, 58, 32, 9.4, 1.08), w = Math.max(54 * U, q.ancho + 10 * U), h = q.alto + 22 * U;
+    const P = e.pal, f = varia(e, l, 61, [['pesada', 400], ['caricatura', 400], ['urbana', 900]]), texto = LT.may(l.texto, f), q = mide(c, e, texto, f, 58, 32, 9.4, 1.08), w = Math.max(54 * U, q.ancho + 10 * U), h = q.alto + 22 * U;
     const p = pieza(`oferta|${P.nombre}|${l.n}|${l.texto}|${e.marca}`, e.S, w, h, g => {
       sombra(g, e.S, 'rgba(0,0,0,.34)', 2.4 * U, 0, 1.2 * U);
       g.fillStyle = P.papel;
@@ -577,7 +577,7 @@
       g.fillText('$' + LT.reloj(l.t), 0, 0.3 * U);
       g.restore();
     }, 7 * U);
-    return { p, w, h };
+    return { p, w, h, tam: q.tam };
   };
   objetos.oferta = simple(hacerOferta, (c, v, o) => { const k = lim(o.s / 0.5); pon(c, v.p, 0, 0, Math.sin(o.s * 34) * 0.09 * (1 - k), mezcla(0.6, 1, rebote(o.s / 0.3)), lim(o.s / 0.07)); });
   estilos.oferta = {
@@ -613,7 +613,7 @@
       g.font = tipo(2.9 * U, 'figtree', 700);
       g.fillText(Math.max(1, Math.round(l.t)) + ' km', w - 10.4 * U, h - 4.2 * U);
     }, 4 * U);
-    return { p, w, h: h + 7 * U };
+    return { p, w, h: h + 7 * U, tam: q.tam };
   };
   objetos.senal = simple(hacerSenal, (c, v, o) => { const k = sale(o.s / 0.34); pon(c, v.p, 0, (1 - k) * 22 * U, 0, mezcla(0.4, 1, k), lim(o.s / 0.1)); });
   estilos.senal = {

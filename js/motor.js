@@ -12,7 +12,7 @@
     estilos: LT.estilosMezcla.slice(), cada: 4, unico: false, juntos: true,
     efectos: ['barras', 'polvo'], modoEfectos: 'juntos', fuerza: 1,
     pal: {}, letras: [], caso: '', entrada: '', tamano: 1, lugar: 'libre', fondo: 'estilo', color: 0,
-    verTitulo: true, firma: '', segun: 'todo',
+    verTitulo: true, firma: '', segun: 'todo', ajusta: true,
     formato: '9:16', calidad: 720
   });
 
@@ -23,12 +23,17 @@
     const con = p.lineas.filter(l => l.t != null).map(l => ({ ...l, t: Math.max(0, l.t + d) })).sort((a, b) => a.t - b.t);
     const salida = [];
     const caso = p.caso === 'may' ? s => s.toLocaleUpperCase('es') : p.caso === 'min' ? s => s.toLocaleLowerCase('es') : s => s;
+    const ajusta = p.ajusta !== false, caben = Math.round(44 / lim(p.tamano || 1, 0.85, 1.3)), vozDe = s => Math.max(1.1, s.length * 0.085 + 0.5);
     con.forEach((l, k) => {
-      if (!l.texto.trim()) return;
-      const sig = con[k + 1], largo = l.texto.length;
-      const tope = sig ? sig.t : Math.max(l.t + 4, fin && fin - l.t < 8 ? fin : 0), voz0 = Math.max(1.1, largo * 0.085 + 0.5);
+      const texto = l.texto.trim();
+      if (!texto) return;
+      const sig = con[k + 1], tope = sig ? sig.t : Math.max(l.t + 4, fin && fin - l.t < 8 ? fin : 0), voz0 = vozDe(texto);
       const hueco = tope - l.t, corte = hueco > Math.max(6, voz0 * 2.4) ? l.t + Math.max(5, voz0 * 1.8) : tope;
-      salida.push({ t: l.t, fin: corte, voz: Math.min((corte - l.t) * 0.9, voz0 * 1.25), texto: caso(l.texto.trim()), estilo: l.estilo || '', dib: l.dib || '', n: salida.length });
+      // una frase muy larga sale en dos o tres tarjetas seguidas, si alcanza el tiempo para leerlas
+      let piezas = ajusta ? LT.partirFrase(texto, caben) : [texto];
+      while (piezas.length > 1 && (corte - l.t) / piezas.length < 0.62) { const antes = piezas.length; piezas = LT.partirFrase(texto, Math.ceil(texto.length / (antes - 1)) + 8); if (piezas.length >= antes) piezas = [texto]; }
+      const ts = piezas.length > 1 ? LT.reparteLinea(piezas, l.t, corte) : [l.t];
+      piezas.forEach((x, j) => { const a = ts[j], b = j < piezas.length - 1 ? ts[j + 1] : corte; salida.push({ t: a, fin: b, voz: Math.min((b - a) * 0.9, vozDe(x) * 1.25), texto: caso(x), estilo: l.estilo || '', dib: l.dib || '', n: salida.length }); });
     });
     let r = salida.filter(l => l.fin > desde + 0.15);
     r.forEach(l => { if (l.t < desde) { l.voz = Math.max(0.5, l.voz - (desde - l.t)); l.t = desde; } });
@@ -54,8 +59,13 @@
       u.lineas.push(l);
       u.ultimo = k === r.length - 1;
     });
-    r.forEach((l, k) => { l.orden = k; });
-    return { lineas: r, tramos, escenas: LT.ponTemas(r, p.segun) };
+    const letra = LT.quienEscribe(p, r);
+    r.forEach((l, k) => {
+      l.orden = k;
+      l.id0 = l.id;
+      if (ajusta && p.letras.length && LT.enMayusculas(l.texto) && LT.sinMayusculas(letra('', 0, l.n).fam)) l.texto = LT.aFrase(l.texto, p.artista);
+    });
+    return { lineas: r, tramos, letra, escenas: LT.ponTemas(r, p.segun) };
   };
 
   /* La línea que suena en el segundo t (la última que ya empezó). */
@@ -72,7 +82,7 @@
     return {
       ...base, t, lineas: tramo.lineas, i, tramo: tramo.k, final: tramo.ultimo,
       s: Math.max(0, t - l.t), dur: Math.max(0.3, l.fin - l.t), voz: Math.max(0.3, l.voz),
-      pal: P[(p.pal[tramo.id] || 0) % P.length], k: p.tamano, fam: p.letras.join('+'), letra: LT.quienEscribe(p)
+      pal: P[(p.pal[tramo.id] || 0) % P.length], k: p.tamano, fam: p.letras.join('+')
     };
   };
 
@@ -114,7 +124,7 @@
     const foto = p.fondo === 'foto' && o.foto ? o.foto : null;
     const base = {
       W, H, S, p, mini, nivel, foto, fotoId: foto ? o.fotoId || 'f' : '', version: o.version || 0, total: o.total || 0,
-      titulo: p.titulo, artista: p.artista, libre: p.lugar !== 'centro', marca: `${p.lugar}|${p.letras.join('+')}|${p.tamano}|${W}x${H}|${p.titulo}|${p.artista}`
+      titulo: p.titulo, artista: p.artista, libre: p.lugar !== 'centro', letra: listo.letra, marca: `${p.lugar}|${p.letras.join('+')}|${p.tamano}|${p.ajusta !== false}|${W}x${H}|${p.titulo}|${p.artista}`
     };
     const junta = !!o.junta || LT.esMezcla(p, !!(foto || o.video));
     base.espectro = o.espectro || null;
@@ -178,14 +188,19 @@
   const seg = (h, m, s, f) => (+h || 0) * 3600 + (+m) * 60 + (+s) + (f ? +('0.' + f) : 0);
 
   /* Entiende .lrc, .srt, .vtt y texto simple. */
-  LT.leerLetra = texto => {
+  /* Lee la letra y la deja lista para la pantalla: una línea por frase, sin marcas de subtítulo. `quien` son los artistas. */
+  LT.leerLetra = (texto, quien = '') => {
+    const r = leer(texto), a = LT.arreglaLetra(r.lineas, quien || r.artista);
+    return { ...r, lineas: a.lineas, pegadas: a.pegadas, mayusculas: a.mayusculas };
+  };
+  const leer = texto => {
     texto = String(texto || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
     const r = { titulo: '', artista: '', lineas: [], conTiempo: false };
     if (/-->/.test(texto)) {
       for (const b of texto.split(/\n\s*\n/)) {
         const m = b.match(/(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})\s*-->\s*(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})[^\n]*\n([\s\S]*)/);
         if (!m) continue;
-        const t = m[9].replace(/<[^>]+>/g, '').replace(/\{[^}]+\}/g, '').split('\n').map(x => x.trim()).filter(Boolean).join(' ');
+        const t = m[9].replace(/<[^>]+>/g, '').replace(/\{[^}]+\}/g, '').split('\n').map(x => x.trim()).filter(Boolean).map((x, k) => (k && /^[-–—]\s*\S/.test(x) ? '♪ ' : '') + x).join(' ');
         const fin = seg(m[5], m[6], m[7], m[8]);
         r.lineas.push({ t: seg(m[1], m[2], m[3], m[4]), texto: t });
         r.lineas.push({ t: fin, texto: '' });
@@ -205,7 +220,7 @@
         if (m) r.lineas.push(ult = { t: seg(m[1], m[2], m[3]) + 0.4, texto: m[4] || '' });
         else if (ult && x && !/^\d+ (?:segundo|second|minuto|minute|hora|hour)s?\b[\d ,a-z]*$/i.test(x)) ult.texto = (ult.texto + ' ' + x).trim();
       }
-      r.lineas.forEach(l => { l.texto = l.texto.replace(/^\d+ (?:segundo|second|minuto|minute)s?(?:[ ,y]+\d+ (?:segundo|second)s?)?\s+/i, '').replace(/\[[^\]]*\]|\((?:m[úu]sica|music|aplausos)\)|[♪♫]/gi, '').replace(/\s+/g, ' ').trim(); });
+      r.lineas.forEach(l => { l.texto = l.texto.replace(/^\d+ (?:segundo|second|minuto|minute)s?(?:[ ,y]+\d+ (?:segundo|second)s?)?\s+/i, '').replace(/\[[^\]]*\]|\((?:m[úu]sica|music|aplausos)\)/gi, '').replace(/\s+/g, ' ').trim(); });
       r.conTiempo = true;
       return r;
     }

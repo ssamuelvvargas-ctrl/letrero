@@ -126,7 +126,7 @@
       const t = LT.cuadrar(g, titular, { ...f, ancho: wi, alto: altoTitular, max: 21 * U * e.k, min: 4 * U, alt: 1.02 });
       g.font = tipo(t.tam, f.fam, f.peso);
       g.textAlign = 'center';
-      t.filas.forEach((r, k) => g.fillText(r, w / 2, y + t.tam * 1.02 * (k + 0.5)));
+      t.filas.forEach((r, k) => g.fillText(r, w / 2, y + t.tam * t.alt * (k + 0.5)));
       y += t.alto + 1.4 * U;
       const firma = l.intro ? (e.artista || 'Primera plana') : [e.titulo, e.artista].filter(Boolean).join(', ') || 'Primera plana';
       g.font = tipo(3.3 * U, 'prensa', 700);
@@ -325,9 +325,9 @@
     const y0 = -q.alto / 2;
     c.strokeStyle = P.borde;
     c.lineWidth = q.tam * 0.26;
-    q.filas.forEach((r, k) => c.strokeText(r.r, 0, y0 + q.tam * 1.22 * (k + 0.5)));
+    q.filas.forEach((r, k) => c.strokeText(r.r, 0, y0 + q.tam * q.alt * (k + 0.5)));
     c.fillStyle = P.letra;
-    q.filas.forEach((r, k) => c.fillText(r.r, 0, y0 + q.tam * 1.22 * (k + 0.5)));
+    q.filas.forEach((r, k) => c.fillText(r.r, 0, y0 + q.tam * q.alt * (k + 0.5)));
     if (p > 0) q.filas.forEach((r, k) => {
       const ps = q.palabras.filter(w => w.fila === k);
       let x = -r.w / 2;
@@ -335,10 +335,10 @@
       if (x <= -r.w / 2) return;
       c.save();
       c.beginPath();
-      c.rect(-r.w / 2 - U, y0 + q.tam * 1.22 * k, x + r.w / 2 + U, q.tam * 1.22);
+      c.rect(-r.w / 2 - U, y0 + q.tam * q.alt * k, x + r.w / 2 + U, q.tam * q.alt);
       c.clip();
       c.fillStyle = P.canta;
-      c.fillText(r.r, 0, y0 + q.tam * 1.22 * (k + 0.5));
+      c.fillText(r.r, 0, y0 + q.tam * q.alt * (k + 0.5));
       c.restore();
     });
     c.restore();
@@ -393,7 +393,7 @@
         if (p < 1) {
           let k = q.palabras.findIndex(w => p < w.b);
           if (k < 0) k = q.palabras.length - 1;
-          const w = q.palabras[k], ant = q.palabras[k - 1] || { x: w.x - 12 * U, fila: w.fila }, d = lim((p - w.a) / (w.b - w.a) * 1.7), fila = v => a.y - q.alto / 2 + q.tam * 1.22 * v.fila - 1.4 * U;
+          const w = q.palabras[k], ant = q.palabras[k - 1] || { x: w.x - 12 * U, fila: w.fila }, d = lim((p - w.a) / (w.b - w.a) * 1.7), fila = v => a.y - q.alto / 2 + q.tam * q.alt * v.fila - 1.4 * U;
           const bx = a.x + mezcla(ant.x, w.x, suave(d)), by = mezcla(fila(ant), fila(w), suave(d)) - Math.sin(d * Math.PI) * 8 * U - 0.8 * U;
           c.fillStyle = P.borde; c.beginPath(); c.arc(bx, by, 3.3 * U, 0, TAU); c.fill();
           c.fillStyle = P.bola; c.beginPath(); c.arc(bx, by, 2.7 * U, 0, TAU); c.fill();
@@ -421,7 +421,7 @@
     const esp = c.measureText(' ').width, palabras = [];
     q.filas.forEach((r, k) => {
       let x = -c.measureText(r).width / 2;
-      r.split(' ').forEach(p => { const w = c.measureText(p).width; palabras.push({ p, x: x + w / 2, w, y: -q.alto / 2 + q.tam * 1.16 * (k + 0.5) }); x += w + esp; });
+      r.split(' ').forEach(p => { const w = c.measureText(p).width; palabras.push({ p, x: x + w / 2, w, y: -q.alto / 2 + q.tam * q.alt * (k + 0.5) }); x += w + esp; });
     });
     const ts = tiempos(palabras.map(p => p.p));
     palabras.forEach((p, k) => { p.a = ts[k][0]; });
@@ -651,7 +651,7 @@
 
   /* ================= Letra gigante ================= */
   const acomodaGigante = (c, e, l) => recuerda(`gig|${l.n}|${l.texto}|${e.marca}|${e.W}x${e.H}`, () => {
-    const f = e.letra('anton', 400, l.n), palabras = l.texto.toLocaleUpperCase('es').split(/\s+/).filter(Boolean), N = palabras.length;
+    const f = e.letra('anton', 400, l.n), palabras = LT.may(l.texto, f).split(/\s+/).filter(Boolean), N = palabras.length;
     const ancho = e.libre && e.W > e.H ? e.W * 0.62 : e.W - 9 * U, alto = e.libre ? e.H * (e.H > e.W ? 0.5 : 0.64) : e.H - 12 * U, base = 100;
     c.font = tipo(base, f.fam, f.peso);
     const cap = c.measureText('H').actualBoundingBoxAscent / base, w = palabras.map(p => c.measureText(p).width), esp = c.measureText(' ').width;

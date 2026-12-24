@@ -26,7 +26,7 @@
     let tam = 6 * U * e.k;
     for (;; tam *= 0.94) { c.font = tipo(tam, f.fam, f.peso); if (tam < 3 * U || palabras.every(x => an('  ' + x + '");') <= W)) break; }
     // el primer renglón lleva «cantar("» y los demás una sangría: cada uno tiene su propio ancho
-    const alt = tam * 1.42, filas = [], lineas = [[['// minuto ' + LT.reloj(l.t), 'coment']]];
+    const alt = tam * Math.max(1.42, LT.altoDe(f.fam, f.peso) * 0.86), filas = [], lineas = [[['// minuto ' + LT.reloj(l.t), 'coment']]];
     let fila = '';
     palabras.forEach((x, k) => {
       const junto = fila ? fila + ' ' + x : x, cola = k === palabras.length - 1 ? '");' : '';
@@ -112,8 +112,8 @@
       c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = P.tinta; c.font = tipo(q.tam, f.fam, f.peso);
       const filas = tecleado(q.filas, k), y0 = (a - q.alto) / 2;
       let ult = 0;
-      filas.forEach((r, j) => { if (r) { ult = j; c.fillText(r, 12 * U, y0 + q.tam * 1.2 * (j + 0.5)); } });
-      if (k < 1.1 || Math.floor(e.t * 2) % 2) c.fillRect(12.2 * U + c.measureText(filas[ult]).width, y0 + q.tam * (1.2 * (ult + 0.5) - 0.5), 0.36 * U, q.tam);
+      filas.forEach((r, j) => { if (r) { ult = j; c.fillText(r, 12 * U, y0 + q.tam * q.alt * (j + 0.5)); } });
+      if (k < 1.1 || Math.floor(e.t * 2) % 2) c.fillRect(12.2 * U + c.measureText(filas[ult]).width, y0 + q.tam * (q.alt * (ult + 0.5) - 0.5), 0.36 * U, q.tam);
       const alfa = c.globalAlpha;
       ideas.forEach((x, j) => { const m = lim((o.s - 0.25 - j * 0.12) / 0.2); if (!m) return; const y = a + 1.6 * U + 7.4 * U * (j + 0.5); c.globalAlpha = alfa * m; lupa(c, 7 * U, y, 1.7 * U, P.icono); c.fillStyle = P.tenue; c.font = tipo(4 * U, 'figtree', 500); c.fillText(LT.recorta(c, x, w - 19 * U), 12 * U, y); });
     }
@@ -150,7 +150,7 @@
     pinta(c, e, l, o) {
       const v = hacerJuego(c, e, l), k = (o.s - 0.12) / (o.voz * 0.8), P = e.pal, z = sale(o.s / 0.12);
       c.save(); c.scale(1, Math.max(0.02, z)); pon(c, v.p, 0, 0); c.restore();
-      if (k >= 1) pon(c, v.t, 0, 0); else if (k > 0) { c.fillStyle = P.tinta; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = tipo(v.q.tam, v.f.fam, v.f.peso); tecleado(v.q.filas, k).forEach((r, j) => r && c.fillText(r, 6 * U - v.w / 2, 9.6 * U - v.h / 2 + v.q.tam * 1.32 * (j + 0.5))); }
+      if (k >= 1) pon(c, v.t, 0, 0); else if (k > 0) { c.fillStyle = P.tinta; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = tipo(v.q.tam, v.f.fam, v.f.peso); tecleado(v.q.filas, k).forEach((r, j) => r && c.fillText(r, 6 * U - v.w / 2, 9.6 * U - v.h / 2 + v.q.tam * v.q.alt * (j + 0.5))); }
       if (k > 1 && Math.floor(e.t * 2.4) % 2) { c.fillStyle = P.tinta; const x = v.w / 2 - 6.4 * U, y = v.h / 2 - 4.8 * U; for (let j = 0; j < 3; j++) c.fillRect(x + j * 0.6 * U, y + j * 0.6 * U, (3 - j) * 1.2 * U - 0.6 * U * 0, 0.6 * U); }
     }
   };
@@ -198,7 +198,7 @@
       g.fillStyle = 'rgba(255,255,255,.09)'; g.beginPath(); g.ellipse(a * 0.3, -b * 0.1, a * 0.5, b * 0.42, -0.2, 0, TAU); g.fill();
       g.restore();
     });
-    return { p, t, w, h };
+    return { p, t, w, h, tam: q.tam };
   };
   objetos.tele = {
     mide: hacerTele,
@@ -238,7 +238,7 @@
       g.fillStyle = P.linea; g.fillRect(4.6 * U, 17 * U, w - 9.2 * U, 0.25 * U);
       g.fillStyle = P.tinta; renglones(g, q, f, 5 * U, 19 * U, 1.18);
     }, 4 * U);
-    return { p, w, h };
+    return { p, w, h, tam: q.tam };
   };
   objetos.voz = {
     mide: hacerVoz,
@@ -286,7 +286,7 @@
       g.fillStyle = P.tenue; g.font = tipo(3.1 * U, 'figtree', 700);
       g.fillText(String(120 + Math.floor(azar(l.n + 4, 82) * 800)), 39 * U, y); g.fillText(String(20 + Math.floor(azar(l.n + 4, 83) * 300)), 65 * U, y);
     }, 4 * U);
-    return { p, w, h };
+    return { p, w, h, tam: q.tam };
   };
   objetos.publi = {
     simple: true, mide: hacerPubli,
@@ -326,7 +326,7 @@
       t(w / 2 - 14.4 * U, -1); t(w / 2 - 12 * U, -1); t(w / 2 + 12 * U, 1); t(w / 2 + 14.4 * U, 1);
       g.fillStyle = P.cuerpo[0]; g.fillRect(w / 2 - 1.5 * U, y - 1.7 * U, 1.1 * U, 3.4 * U); g.fillRect(w / 2 + 0.4 * U, y - 1.7 * U, 1.1 * U, 3.4 * U);
     }, 5 * U);
-    return { p, w, h };
+    return { p, w, h, tam: q.tam };
   };
   objetos.repro = {
     simple: true, mide: hacerRepro,
@@ -366,7 +366,7 @@
       });
       g.fillStyle = P.tinta; g.textAlign = 'left'; renglones(g, q, f, 12 * U, 13 * U + antes.length * 7.4 * U + 0.6 * U, 1.16);
     }, 4 * U);
-    return { p, w, h, y: 13 * U + antes.length * 7.4 * U + 0.6 * U + q.tam * 0.58 };
+    return { p, w, h, y: 13 * U + antes.length * 7.4 * U + 0.6 * U + q.tam * q.alt * 0.5, tam: q.tam };
   };
   objetos.lista = {
     simple: true, mide: hacerLista,
@@ -391,10 +391,10 @@
     const P = e.pal, f = e.letra('figtree', 700, l.n), q = mide(c, e, l.texto, f, 74, 34, 7.4, 1.34), w = q.ancho + 5 * U, h = q.alto + 1 * U;
     const p = pieza(`sub|${P.nombre}|${l.n}|${l.texto}|${e.marca}`, e.S, w, h, g => {
       g.font = tipo(q.tam, f.fam, f.peso); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      if (P.caja) { g.fillStyle = P.caja; g.beginPath(); q.filas.forEach((r, k) => { const a = g.measureText(r).width + 4 * U; g.rect((w - a) / 2, 0.5 * U + q.tam * 1.34 * k, a, q.tam * 1.34 + 0.5); }); g.fill(); } else { sombra(g, e.S, 'rgba(0,0,0,.8)', 1.2 * U, 0, 0.5 * U); g.strokeStyle = '#000'; g.lineWidth = q.tam * 0.17; renglones(g, q, f, w / 2, 0.5 * U, 1.34, 'strokeText'); sinSombra(g); }
+      if (P.caja) { g.fillStyle = P.caja; g.beginPath(); q.filas.forEach((r, k) => { const a = g.measureText(r).width + 4 * U; g.rect((w - a) / 2, 0.5 * U + q.tam * q.alt * k, a, q.tam * q.alt + 0.5); }); g.fill(); } else { sombra(g, e.S, 'rgba(0,0,0,.8)', 1.2 * U, 0, 0.5 * U); g.strokeStyle = '#000'; g.lineWidth = q.tam * 0.17; renglones(g, q, f, w / 2, 0.5 * U, 1.34, 'strokeText'); sinSombra(g); }
       g.fillStyle = P.tinta; renglones(g, q, f, w / 2, 0.5 * U + q.tam * 0.04, 1.34);
     }, 3 * U);
-    return { p, w, h };
+    return { p, w, h, tam: q.tam };
   };
   objetos.sub = simple(hacerSub, (c, v, o) => pon(c, v.p, 0, 0, 0, 1, lim(o.s / 0.09)));
   estilos.sub = {
@@ -412,7 +412,7 @@
 
   /* ================= Cómic ================= */
   const hacerComic = (c, e, l) => {
-    const P = e.pal, f = varia(e, l, 73, [['comic', 400], ['caricatura', 400]]), texto = l.texto.toLocaleUpperCase('es'), forma = (((l.n % 3) + 3) % 3), q = mide(c, e, texto, f, 56, 32, 8, 1.12), rx = q.ancho / 2 + 9 * U, ry = q.alto / 2 + 8 * U, w = 2 * rx * 1.16, h = 2 * ry * 1.2 + (forma === 1 ? 0 : 8 * U);
+    const P = e.pal, f = varia(e, l, 73, [['comic', 400], ['caricatura', 400]]), texto = LT.may(l.texto, f), forma = (((l.n % 3) + 3) % 3), q = mide(c, e, texto, f, 56, 32, 8, 1.12), rx = q.ancho / 2 + 9 * U, ry = q.alto / 2 + 8 * U, w = 2 * rx * 1.16, h = 2 * ry * 1.2 + (forma === 1 ? 0 : 8 * U);
     const p = pieza(`comic|${P.nombre}|${l.n}|${l.texto}|${e.marca}`, e.S, w, h, g => {
       const x = w / 2, y = ry * 1.2, lado = l.n % 2 ? 1 : -1;
       const silueta = () => {
@@ -432,7 +432,7 @@
       if (P.borde) { g.strokeStyle = '#0B0B0E'; g.lineWidth = q.tam * 0.14; renglones(g, q, f, x, y - q.alto / 2, 1.12, 'strokeText'); }
       g.fillStyle = forma === 1 ? P.grito : P.tinta; renglones(g, q, f, x, y - q.alto / 2, 1.12);
     }, 3 * U);
-    return { p, w, h };
+    return { p, w, h, tam: q.tam };
   };
   objetos.comic = simple(hacerComic, (c, v, o) => pon(c, v.p, 0, 0, (1 - sale(o.s / 0.2)) * -0.2, mezcla(0.2, 1, rebote(o.s / 0.34)), lim(o.s / 0.05)));
   estilos.comic = {
@@ -444,7 +444,7 @@
 
   /* ================= Rotuladora ================= */
   const acomodaCintas = (c, e, l) => {
-    const f = e.letra('mono', 700, l.n), palabras = l.texto.toLocaleUpperCase('es'), a = 5.7 * U * e.k, aire = 0.7 * U;
+    const f = e.letra('mono', 700, l.n), palabras = LT.may(l.texto, f), a = 5.7 * U * e.k, aire = 0.7 * U;
     c.font = tipo(a, f.fam, f.peso);
     const filas = LT.parejo(c, palabras, 50 * U), mide1 = r => [...r].reduce((s, x) => s + c.measureText(x).width + aire, 0);
     return { f, a, aire, filas: filas.map((r, k) => ({ r, w: mide1(r) + 6 * U, x: (azar(l.n + 3, k, 87) - 0.5) * 7 * U, g: (azar(l.n + 3, k, 88) - 0.5) * 0.045 })), alto: 9.6 * U * e.k };
@@ -496,9 +496,9 @@
       for (let k = 6; k > 0; k--) renglones(g, q, f, w / 2 + k * 0.15 * U, y0 + k * 0.15 * U, 1.14, 'strokeText');
       g.strokeStyle = P.filo; g.lineWidth = q.tam * 0.1; renglones(g, q, f, w / 2, y0, 1.14, 'strokeText');
       g.strokeStyle = P.lado; g.lineWidth = q.tam * 0.022; renglones(g, q, f, w / 2, y0, 1.14, 'strokeText');
-      q.filas.forEach((r, k) => { const a = y0 + q.tam * (1.14 * (k + 0.5) - 0.42), b = a + q.tam * 0.84; g.fillStyle = degradado(g, 0, a, 0, b, ...P.metal); g.fillText(r, w / 2, y0 + q.tam * 1.14 * (k + 0.5)); });
+      q.filas.forEach((r, k) => { const a = y0 + q.tam * (q.alt * (k + 0.5) - 0.42), b = a + q.tam * 0.84; g.fillStyle = degradado(g, 0, a, 0, b, ...P.metal); g.fillText(r, w / 2, y0 + q.tam * q.alt * (k + 0.5)); });
     }, 5 * U);
-    return { p, w, h };
+    return { p, w, h, tam: q.tam };
   };
   objetos.cromo = {
     simple: true, mide: hacerCromo,
@@ -535,7 +535,7 @@
     const f = varia(e, l, 83, [['titan', 400], ['rechoncha', 400], ['blanda', 700], ['alegre', 400]]), q = mide(c, e, l.texto, f, 70, 42, 11.6, 1.12), palabras = [];
     c.font = tipo(q.tam, f.fam, f.peso);
     const esp = c.measureText(' ').width;
-    q.filas.forEach((r, k) => { let x = -c.measureText(r).width / 2; for (const s of r.split(' ')) { const w = c.measureText(s).width; palabras.push({ s, w, x: x + w / 2, y: q.tam * 1.12 * (k + 0.5) - q.alto / 2 }); x += w + esp; } });
+    q.filas.forEach((r, k) => { let x = -c.measureText(r).width / 2; for (const s of r.split(' ')) { const w = c.measureText(s).width; palabras.push({ s, w, x: x + w / 2, y: q.tam * q.alt * (k + 0.5) - q.alto / 2 }); x += w + esp; } });
     return { f, q, palabras, w: q.ancho + 4 * U, h: q.alto + 3 * U };
   };
   objetos.globos = {

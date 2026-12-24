@@ -10,6 +10,7 @@
   /* Un tipo distinto para cada línea, sin repetir el de la anterior; o los que eligió la persona. */
   const varia = (e, l, salto, lista) => {
     if (e.fam) return e.letra('', 0, l.n);
+    if (LT.enMayusculas(l.texto)) lista = lista.filter(x => !LT.sinMayusculas(x[0]));
     const L = lista.length, n = l.n + 3 + salto, cual = k => Math.floor(azar(k, 3, 1) * L) % L, a = cual(n), [fam, peso] = lista[a === cual(n - 1) ? (a + 1) % L : a];
     return { fam, peso };
   };
@@ -36,10 +37,10 @@
       g.font = tipo(q.tam, f.fam, f.peso);
       g.fillStyle = '#fff';
       sombra(g, e.S, luz, 1.5 * U);
-      q.filas.forEach((r, k) => g.fillText(r, pad, cab + q.tam * 1.16 * (k + 0.5)));
+      q.filas.forEach((r, k) => g.fillText(r, pad, cab + q.tam * q.alt * (k + 0.5)));
       sinSombra(g);
     }, 8 * U);
-    return { p, w, h };
+    return { p, w, h, tam: q.tam };
   };
 
   const hacerClasica = (c, e, l) => {
@@ -65,9 +66,9 @@
       g.textAlign = 'left';
       g.fillStyle = P.tinta;
       g.font = tipo(q.tam, f.fam, f.peso);
-      q.filas.forEach((r, k) => g.fillText(r, pad, cab + pad * 0.85 + q.tam * 1.14 * (k + 0.5)));
+      q.filas.forEach((r, k) => g.fillText(r, pad, cab + pad * 0.85 + q.tam * q.alt * (k + 0.5)));
     }, 2 * U);
-    return { p, w, h };
+    return { p, w, h, tam: q.tam };
   };
 
   const hacerBrillo = (c, e, l) => {
@@ -78,7 +79,7 @@
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.lineJoin = 'round';
-      const cada = que => q.filas.forEach((r, k) => que(r, w / 2, U + q.tam * 1.14 * (k + 0.5)));
+      const cada = que => q.filas.forEach((r, k) => que(r, w / 2, U + q.tam * q.alt * (k + 0.5)));
       sombra(g, e.S, 'rgba(0,0,0,.75)', 1.6 * U, 0.5 * U, 0.7 * U);
       g.strokeStyle = luz;
       g.lineWidth = q.tam * 0.16;
@@ -93,7 +94,7 @@
       g.fillStyle = P.tinta;
       cada((r, x, y) => g.fillText(r, x, y));
     }, 5 * U);
-    return { p, w, h };
+    return { p, w, h, tam: q.tam };
   };
 
   const LUCES = [
@@ -127,7 +128,7 @@
       g.fill();
       lineas.forEach((q, k) => { g.fillStyle = P.luces[(k + l.n + P.luces.length) % P.luces.length]; g.beginPath(); for (const [x, y] of q.p) punto(x - q.x0 + Math.floor((cols - q.w) / 2), y + k * 11 + 1, C * 0.45); g.fill(); });
     }, 4 * U);
-    return { p, w, h };
+    return { p, w, h, tam: 7 * C };
   };
 
   /* ---------- Cómo se mide y se pinta cada estilo como tarjeta ---------- */
@@ -143,7 +144,7 @@
     clasica: simple(hacerClasica, (c, v, o) => pon(c, v.p, 0, 0, 0, mezcla(0.86, 1, sale(o.s / 0.12)), lim(o.s / 0.05))),
     brillo: simple(hacerBrillo, (c, v, o, e) => pon(c, v.p, 0, Math.sin(e.t * 1.6 + v.w) * 0.5 * U, 0, mezcla(1.35, 1, sale(o.s / 0.2)), lim(o.s / 0.12))),
     ventana: simple(H.ventana, (c, v, o) => pon(c, v.p, 0, 0, 0, mezcla(0.9, 1, sale(o.s / 0.11)), lim(o.s / 0.05))),
-    notas: simple((c, e, l) => ({ p: H.nota(c, e, l, 46 * U), w: 46 * U, h: 46 * U }), (c, v, o) => { const k = sale(o.s / 0.2); pon(c, v.p, 0, 0, (1 - k) * 0.35, mezcla(1.6, 1, k), lim(o.s / 0.07)); }),
+    notas: simple((c, e, l) => ({ p: H.nota(c, e, l, 46 * U), w: 46 * U, h: 46 * U, tam: LT.midiendo ? H.textoNota(c, e, l, 46 * U).tam : 0 }), (c, v, o) => { const k = sale(o.s / 0.2); pon(c, v.p, 0, 0, (1 - k) * 0.35, mezcla(1.6, 1, k), lim(o.s / 0.07)); }),
     terminal: {
       mide: (c, e, l) => H.terminal(c, e, l, 0, 0, 1, 'medir'),
       pinta: (c, e, l, o) => H.terminal(c, e, l, 0, o.s, o.voz, { x: 0, y: 0 })
@@ -158,11 +159,11 @@
       }
     },
     periodico: {
-      mide: () => ({ w: 124 * U * 0.62, h: 91 * U * 0.62 }),
+      mide: (c, e, l) => ({ w: 124 * U * 0.62, h: 91 * U * 0.62, tam: 0.62 * LT.cuadrar(c, l.texto, { ...e.letra('abril', 400, l.n), ancho: 116.8 * U, alto: 38 * U, max: 21 * U * e.k, min: 4 * U, alt: 1.02 }).tam }),
       pinta(c, e, l, o) { const k = sale(o.s / 0.5); pon(c, H.pagina(c, caja2(e, 178, 100), l), 0, 0, (1 - k) * TAU * 1.5, mezcla(0.05, 1, k) * 0.62, lim(o.s / 0.05)); }
     },
     recortes: {
-      mide(c, e, l) { const q = H.recortes(c, caja2(e, 82, 66), l), xs = q.map(v => v.x), ys = q.map(v => v.y), t = q[0] ? q[0].tam : U; return { w: Math.max(...xs) - Math.min(...xs) + t * 1.4, h: Math.max(...ys) - Math.min(...ys) + t * 1.5 }; },
+      mide(c, e, l) { const q = H.recortes(c, caja2(e, 82, 66), l), xs = q.map(v => v.x), ys = q.map(v => v.y), t = q[0] ? q[0].tam : U; return { w: Math.max(...xs) - Math.min(...xs) + t * 1.4, h: Math.max(...ys) - Math.min(...ys) + t * 1.5, tam: t }; },
       pinta(c, e, l, o) {
         const q = H.recortes(c, caja2(e, 82, 66), l), fin = Math.min(o.voz * 0.8, q.length * 0.07 + 0.2);
         c.translate(-41 * U, -33 * U);
@@ -170,11 +171,11 @@
       }
     },
     karaoke: {
-      mide(c, e, l) { const q = H.karaoke(c, caja2(e, 86, 100), l.texto, 11 * U * e.k, 42 * U, l.n); return { w: q.ancho + 4 * U, h: q.alto + 2 * U }; },
+      mide(c, e, l) { const q = H.karaoke(c, caja2(e, 86, 100), l.texto, 11 * U * e.k, 42 * U, l.n); return { w: q.ancho + 4 * U, h: q.alto + 2 * U, tam: q.tam }; },
       pinta(c, e, l, o) { H.escribeKaraoke(c, e.pal, H.karaoke(c, caja2(e, 86, 100), l.texto, 11 * U * e.k, 42 * U, l.n), 0, 0, lim(o.s / o.voz), lim(o.s / 0.08), mezcla(0.9, 1, sale(o.s / 0.18))); }
     },
     neon: {
-      mide(c, e, l) { const q = H.neon(c, caja2(e, 98, 90, { libre: true }), l); return { w: q.ancho + 13 * U, h: q.alto + 12 * U + (((l.n % 3) + 3) % 3 === 2 ? 14 * U : 0) }; },
+      mide(c, e, l) { const q = H.neon(c, caja2(e, 98, 90, { libre: true }), l); return { w: q.ancho + 13 * U, h: q.alto + 12 * U + (((l.n % 3) + 3) % 3 === 2 ? 14 * U : 0), tam: q.tam }; },
       pinta(c, e, l, o) {
         const f = caja2(e, 98, 90, { libre: true }), q = H.neon(c, f, l), w = q.ancho + 13 * U, h = q.alto + 11 * U;
         // un vidrio oscuro detrás, para que el tubo se lea sobre cualquier imagen
@@ -190,7 +191,7 @@
       c.save(); c.beginPath(); c.rect(-v.w, -v.h, v.w * 2, v.h * (0.5 + k) + (k === 1 ? v.h : 0)); c.clip(); pon(c, v.p, 0, 0, 0, 1, lim(o.s / 0.06)); c.restore();
     }),
     gigante: {
-      mide(c, e, l) { const q = H.gigante(c, caja2(e, 80, 66), l), ys = q.palabras.map(v => v.y), hs = q.palabras.map(v => v.h * (1.1 + v.aire)); return { w: 76 * U, h: Math.max(...ys) - Math.min(...ys.map((y, k) => y - hs[k])) + 5 * U, y0: Math.min(...ys.map((y, k) => y - hs[k])) }; },
+      mide(c, e, l) { const q = H.gigante(c, caja2(e, 80, 66), l), ys = q.palabras.map(v => v.y), hs = q.palabras.map(v => v.h * (1.1 + v.aire)); return { w: 76 * U, h: Math.max(...ys) - Math.min(...ys.map((y, k) => y - hs[k])) + 5 * U, y0: Math.min(...ys.map((y, k) => y - hs[k])), tam: Math.min(...q.palabras.map(v => v.t)) }; },
       pinta(c, e, l, o) {
         const f = caja2(e, 80, 66), q = H.gigante(c, f, l), m = this.mide(c, e, l), P = e.pal, [fondo, tinta] = P.pares[(l.n + P.pares.length) % P.pares.length], k = sale(o.s / 0.16);
         c.save();
@@ -290,6 +291,8 @@
 
   /* ---------- Dónde va cada tarjeta ---------- */
   const acomodos = new Map();
+  /* La letra más chica que se lee sin esfuerzo en un celular. Si una tarjeta queda por debajo, crece; y si no cabe, la línea cambia de estilo. */
+  const SE_LEE = 4.7 * U, tamDe = m => m.tam || (m.q && (m.q.tam || m.q.a)) || 6 * U;
   const RAS = { brillo: 1, cromo: 1, globos: 1, grafiti: 1, karaoke: 1, recortes: 1, gigante: 1, sub: 1, cintas: 1, neon: 1, led: 1 };   // sin margen: el emoji va más afuera para no tapar la letra
   const LADOS = [[1, -1], [-1, -1], [1, 1], [-1, 1], [1, 0], [-1, 0], [0, -1], [0, 1]];
   const encima = (a, b) => Math.max(0, Math.min(a.x + a.w / 2, b.x + b.w / 2) - Math.max(a.x - a.w / 2, b.x - b.w / 2)) * Math.max(0, Math.min(a.y + a.h / 2, b.y + b.h / 2) - Math.max(a.y - a.h / 2, b.y - b.h / 2));
@@ -299,21 +302,41 @@
     return { ...e, W: 1080, H: 1920, libre: false, foto: null, fotoId: '', imagen: e.video && e.video.videoWidth && e.video.readyState >= 2 ? e.video : e.foto, pal: P[(e.p.pal[l.id] || 0) % P.length], marca: `obj|${e.fam}|${e.p.tamano}|${e.titulo}|${e.artista}` };
   };
   const acomoda = (c, e, lineas) => {
-    const u = e.hueco, clave = `${e.version}|${e.W}x${e.H}|${e.S.toFixed(3)}|${lineas.length}|${lineas[0].t}|${u ? [u.x, u.y, u.w, u.h].map(Math.round) : ''}|${e.arriba}|${e.abajo}|${e.p.lugar}|${lineas.map(l => l.id).join()}|${lineas.map(l => (l.iconos || []).length).join('')}`;
+    const u = e.hueco, clave = `${e.version}|${e.W}x${e.H}|${e.S.toFixed(3)}|${lineas.length}|${lineas[0].t}|${u ? [u.x, u.y, u.w, u.h].map(Math.round) : ''}|${e.arriba}|${e.abajo}|${e.p.lugar}|${lineas.map(l => l.id0 || l.id).join()}|${lineas.map(l => (l.iconos || []).length).join('')}`;
     if (acomodos.has(clave)) return acomodos.get(clave);
     const { W, H: Al } = e, x0 = 2.6 * U, x1 = W - 2.6 * U, y0 = e.arriba, y1 = Al - e.abajo, alta = Al > W * 1.2, ancha = W > Al * 1.2;
     const max = W * (alta ? (u ? 0.52 : 0.6) : ancha ? 0.32 : 0.5) * (e.mini ? 1.25 : 1), libre = (x1 - x0) * (y1 - y0) - (u ? (u.w + 3 * U) * (u.h + 3 * U) : 0);
     // con el video en medio, cada tarjeta debe caber en una de las franjas libres
     const franja = u ? Math.max(u.y - y0, y1 - u.y - u.h) - 3 * U : y1 - y0, costado = u ? Math.max(u.x - x0, x1 - u.x - u.w) - 3 * U : W;
-    const tam = lineas.map(l => {
-      LT.midiendo = true;
+    const piso = e.mini || e.p.ajusta === false ? 0 : SE_LEE * lim(e.k, 0.8, 1.3), todo = (x1 - x0) * 0.97;
+    const talla = (l, id) => {
+      const antes = l.id;
       let m;
-      try { m = objetos[l.id].mide(c, entorno(e, l), l); } finally { LT.midiendo = false; }
+      l.id = id;
+      LT.midiendo = true;
+      try { m = objetos[id].mide(c, entorno(e, l), l); } finally { LT.midiendo = false; l.id = antes; }
       let z = Math.min(1, max / m.w, (y1 - y0) * (alta ? 0.24 : 0.42) / m.h);
       if (u) { const enFranja = Math.min(1, franja / m.h, max / m.w), enCostado = Math.min(1, costado / m.w, (y1 - y0) * 0.5 / m.h); z = Math.min(Math.max(enFranja * (franja > 12 * U ? 1 : 0), enCostado * (costado > 26 * U ? 1 : 0), 0.3), max / m.w); }
-      return { z, w: m.w * z, h: m.h * z };
+      if (piso) {
+        const cabe = u ? Math.max(franja > 12 * U ? Math.min(franja / m.h, todo / m.w) : 0, costado > 26 * U ? Math.min(costado / m.w, (y1 - y0) * 0.9 / m.h) : 0) : Math.min(todo / m.w, (y1 - y0) * (alta ? 0.46 : 0.72) / m.h);
+        z = Math.max(z, Math.min(piso / tamDe(m), cabe, 1.7));
+      }
+      return { id, z, w: m.w * z, h: m.h * z, lee: tamDe(m) * z };
+    };
+    const rueda = piso && e.p.juntos && e.p.estilos.length > 1 ? e.p.estilos.filter(id => objetos[id]) : [];
+    const tam = lineas.map(l => {
+      let v = talla(l, l.id);
+      if (v.lee < piso * 0.88 && !l.estilo) for (let i = Math.max(0, rueda.indexOf(l.id)), k = 1; k <= 7 && k < rueda.length && v.lee < piso * 0.95; k++) { const otra = talla(l, rueda[(i + k) % rueda.length]); if (otra.lee > v.lee * 1.08) v = otra; }
+      l.id = v.id;
+      return v;
     });
     // cuántas caben a la vez, según lo que ocupan de verdad
+    // con el video en medio hay que caber entera en una de las franjas que deja: arriba, abajo o a los lados
+    let zonas = [{ x0, x1, y0, y1 }];
+    if (u) {
+      const z = [{ x0, x1, y0, y1: u.y - U }, { x0, x1, y0: u.y + u.h + U, y1 }, { x0, x1: u.x - U, y0, y1 }, { x0: u.x + u.w + U, x1, y0, y1 }].filter((q, k) => q.y1 - q.y0 > (k < 2 ? 12 : 20) * U && q.x1 - q.x0 > (k < 2 ? 20 : 24) * U);
+      if (z.length) zonas = z;
+    }
     const K = lim(Math.round(libre / (tam.reduce((s, q) => s + q.w * q.h, 0) / tam.length * 1.95)), 2, 6), r = [];
     lineas.forEach((l, n) => {
       let { z, w, h } = tam[n];
@@ -321,19 +344,21 @@
       let mejor = null;
       for (let k = 0; k < 150; k++) {
         // si no hay hueco limpio, se prueba un poco más pequeña
-        if (k && k % 50 === 0) { z *= 0.88; w *= 0.88; h *= 0.88; }
-        const q = (n * 11 + k) + 1, a = { w, h, z, g, x: x0 + w / 2 + ((0.5 + q * 0.7548776662) % 1) * Math.max(0, x1 - x0 - w), y: y0 + h / 2 + ((0.5 + q * 0.569840291) % 1) * Math.max(0, y1 - y0 - h) };
-        let nota = 0;
-        for (let j = 1; j < K && n - j >= 0; j++) if (r[n - j].fin > n) nota += encima(a, r[n - j]) / Math.min(w * h, r[n - j].w * r[n - j].h) * (j === 1 ? 8 : 2.2 - j * 0.3);
-        for (let j = 1; j < K && n - j >= 0; j++) if (r[n - j].fin > n) for (const ic of r[n - j].ic) nota += encima(a, ic) / (w * h) * 2.4;
-        if (u) nota += encima({ ...a, w: w + 2 * U, h: h + 2 * U }, { x: u.x + u.w / 2, y: u.y + u.h / 2, w: u.w, h: u.h }) / (w * h) * 60;
+        if (k && k % 50 === 0 && tam[n].lee * z / tam[n].z * 0.88 >= piso * 0.9) { z *= 0.88; w *= 0.88; h *= 0.88; }
+        const q = (n * 11 + k) + 1, s = zonas[(n + k) % zonas.length], m = Math.min(1, (s.x1 - s.x0) / w, (s.y1 - s.y0) / h), a = { w: w * m, h: h * m, z: z * m, g };
+        a.x = s.x0 + a.w / 2 + ((0.5 + q * 0.7548776662) % 1) * (s.x1 - s.x0 - a.w);
+        a.y = s.y0 + a.h / 2 + ((0.5 + q * 0.569840291) % 1) * (s.y1 - s.y0 - a.h);
+        let nota = (1 - m) * 4;
+        for (let j = 1; j < K && n - j >= 0; j++) if (r[n - j].fin > n) nota += encima(a, r[n - j]) / Math.min(a.w * a.h, r[n - j].w * r[n - j].h) * (j === 1 ? 8 : 2.2 - j * 0.3);
+        for (let j = 1; j < K && n - j >= 0; j++) if (r[n - j].fin > n) for (const ic of r[n - j].ic) nota += encima(a, ic) / (a.w * a.h) * 2.4;
         if (!u && (e.foto || e.video)) nota += encima(a, { x: W / 2, y: Al * 0.44, w: W * 0.36, h: Al * 0.26 }) / (w * h) * 0.32;   // deja ver el centro de la imagen
         if (!mejor || nota < mejor.nota - 1e-6) mejor = { ...a, nota };
         if (nota < 0.001) break;
       }
       mejor.fin = n + K;
+      mejor.lee = tam[n].lee * mejor.z / tam[n].z;
       // la tarjeta vieja que queda tapada se va cuando llega la nueva
-      for (let j = 1; j < K && n - j >= 0; j++) { const v = r[n - j]; if (v.fin > n && encima(mejor, v) / (v.w * v.h) > 0.045) v.fin = n; }
+      for (let j = 1; j < K && n - j >= 0; j++) { const v = r[n - j]; if (v.fin > n && encima(mejor, v) / (v.w * v.h) > 0.02) v.fin = n; if (v.fin > n) for (const ic of v.ic) if (ic.fin > n && encima(mejor, ic) / (ic.d * ic.d) > 0.12) ic.fin = n; }
       // cada emoji busca el lado más despejado de su tarjeta
       mejor.ic = [];
       const vecinas = r.slice(Math.max(0, n - K + 1)).filter(v => v.fin > n);
@@ -349,13 +374,13 @@
           for (const v of vecinas) { nota += encima(a, v) / (d * d) * 3; for (const o of v.ic) nota += encima(a, o) / (d * d) * 2.5; }
           for (const o of mejor.ic) nota += encima(a, o) / (d * d) * 5;
           if (u) nota += encima(a, { x: u.x + u.w / 2, y: u.y + u.h / 2, w: u.w, h: u.h }) / (d * d) * 30;
-          if (!b || nota < b.nota) b = { ...a, nota, g: (px || 1) * 0.13 };
+          if (!b || nota < b.nota) b = { ...a, nota, g: (px || 1) * 0.13, fin: 1e9 };
         });
         mejor.ic.push(b);
       });
       r.push(mejor);
     });
-    const s = { r, K };
+    const s = LT.ultimoAcomodo = { r, K };
     acomodos.set(clave, s);
     if (acomodos.size > 12) acomodos.delete(acomodos.keys().next().value);
     return s;
@@ -380,7 +405,7 @@
 
   /* ---------- El cuadro completo ---------- */
   LT.pintaMezcla = (c, base, lineas, i, t, detras, propio) => {
-    const e = { ...base, t, lineas, propio: propio && LT.estilos[propio].fondo ? propio : '', k: base.p.tamano, fam: base.p.letras.join('+'), letra: LT.quienEscribe(base.p) }, { W, H: Al, p } = e;
+    const e = { ...base, t, lineas, propio: propio && LT.estilos[propio].fondo ? propio : '', k: base.p.tamano, fam: base.p.letras.join('+') }, { W, H: Al, p } = e;
     const callada = e.mini || (e.hueco && e.hueco.chico), titulo = p.verTitulo && !callada ? [p.titulo, p.artista].filter(Boolean).join(' - ') : '', firma = callada ? '' : p.firma;
     e.arriba = (titulo ? 9 : 3) * U;
     e.abajo = (firma ? 10.5 : 3.4) * U;
@@ -403,7 +428,7 @@
       // con una entrada elegida, la tarjeta no hace además la suya
       o.pinta(c, entorno(e, l), l, { s: q && o.simple ? s + 5 : s, voz: Math.max(0.3, l.voz) });
       c.restore();
-      if (r[n].ic.length) { c.save(); c.globalAlpha = alfa; r[n].ic.forEach((ic, j) => { if (j && n < i) { c.globalAlpha = alfa * (1 - lim((t - lineas[n + 1].t) / 0.3)); if (c.globalAlpha < 0.02) return; } LT.pintaIcono(c, e, l.iconos[j], x + (ic.x - r[n].x), y + (ic.y - r[n].y), ic.d, s - j * 0.18, n === i, ic.g); }); c.restore(); }
+      if (r[n].ic.length) { c.save(); c.globalAlpha = alfa; r[n].ic.forEach((ic, j) => { const f = j ? n + 1 : ic.fin; c.globalAlpha = alfa * (f <= i ? 1 - lim((t - lineas[f].t) / 0.3) : 1); if (c.globalAlpha < 0.02) return; LT.pintaIcono(c, e, l.iconos[j], x + (ic.x - r[n].x), y + (ic.y - r[n].y), ic.d, s - j * 0.18, n === i, ic.g); }); c.restore(); }
     };
     if (e.libre) {
       for (let n = Math.max(0, i - K); n <= i; n++) {
@@ -414,7 +439,7 @@
       }
     } else {
       // al centro: la nueva entra abajo y empuja a las anteriores hacia arriba
-      const u = e.hueco, sube = u && u.y > Al - u.y - u.h, y0 = u && !sube ? u.y + u.h + 2 * U : e.arriba, y1 = sube ? u.y - 2 * U : Al - e.abajo, k = suave((t - lineas[i].t) / 0.32), cy = u ? (y0 + y1) / 2 : Al * 0.52;
+      const u = e.hueco, sube = u && u.y - e.arriba > Al - e.abajo - u.y - u.h, y0 = u && !sube ? u.y + u.h + 2 * U : e.arriba, y1 = sube ? u.y - 2 * U : Al - e.abajo, k = suave((t - lineas[i].t) / 0.32), cy = u ? (y0 + y1) / 2 : Al * 0.52;
       const salto = n => r[n].h / 2 + r[n + 1].h / 2 + 2.4 * U, fila = [];
       let y = cy + (i ? (1 - k) * salto(i - 1) : 0);
       for (let n = i; n >= Math.max(0, i - 4); n--) {
