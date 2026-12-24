@@ -1,0 +1,26 @@
+/* Tipos de letra incluidos. Licencias en fuentes/LICENCIAS.txt */
+@font-face{font-family:Bungee;src:url(../fuentes/bungee.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Onest;font-weight:400;src:url(../fuentes/onest-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Onest;font-weight:600;src:url(../fuentes/onest-600.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Onest;font-weight:800;src:url(../fuentes/onest-800.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Istok Web";font-weight:400;src:url(../fuentes/istok-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Istok Web";font-weight:700;src:url(../fuentes/istok-700.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Gochi Hand";src:url(../fuentes/gochi.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Caveat;font-weight:700;src:url(../fuentes/caveat.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"JetBrains Mono";font-weight:400;src:url(../fuentes/jetbrains-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"JetBrains Mono";font-weight:700;src:url(../fuentes/jetbrains-700.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Figtree;font-weight:500;src:url(../fuentes/figtree-500.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Figtree;font-weight:700;src:url(../fuentes/figtree-700.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Share Tech Mono";src:url(../fuentes/sharetech.woff2) format("woff2");font-display:swap}
+@font-face{font-family:UnifrakturCook;font-weight:700;src:url(../fuentes/unifraktur.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Old Standard TT";font-weight:700;src:url(../fuentes/oldstandard.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Abril Fatface";src:url(../fuentes/abril.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Anton;src:url(../fuentes/anton.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Alfa Slab One";src:url(../fuentes/alfaslab.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Special Elite";src:url(../fuentes/specialelite.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Lobster;src:url(../fuentes/lobster.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Titan One";src:url(../fuentes/titan.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Tilt Neon";src:url(../fuentes/tiltneon.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Pixelify Sans";src:url(../fuentes/pixelify.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Silkscreen;src:url(../fuentes/silkscreen.woff2) format("woff2");font-display:swap}
+@font-face{font-family:VT323;src:url(../fuentes/vt323.woff2) format("woff2");font-display:swap}

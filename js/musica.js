@@ -1,0 +1,362 @@
+'use strict';
+/* Letrero: de dónde sale la canción y qué hora marca.
+   Las tres clases responden a lo mismo: tiempo, total, sonando, reproducir(), pausar(), ir(). */
+(() => {
+  const LT = Letrero;
+  const { lim } = LT;
+
+  class Musica {
+    constructor() { this.total = 0; this.aviso = () => {}; this.lista = Promise.resolve(); }
+    get tiempo() { return 0; }
+    get sonando() { return false; }
+    async reproducir() {}
+    pausar() {}
+    ir() {}
+    nivel() { return 0; }
+    pistas() { return []; }
+    cerrar() {}
+  }
+
+  /* ---------- Archivo de la persona (o la muestra) ---------- */
+  LT.Archivo = class extends Musica {
+    constructor(url) {
+      super();
+      const a = this.a = new Audio();
+      a.preload = 'auto';
+      a.src = url;
+      this.url = url;
+      this.lista = new Promise((bien, mal) => {
+        a.addEventListener('loadedmetadata', () => { this.total = isFinite(a.duration) ? a.duration : 0; bien(); }, { once: true });
+        a.addEventListener('error', () => mal(new Error('Este archivo no se pudo abrir. Prueba con un MP3, M4A o WAV.')), { once: true });
+      });
+      this.lista.catch(() => {});
+      a.addEventListener('durationchange', () => { if (isFinite(a.duration)) { this.total = a.duration; this.aviso(); } });
+      for (const ev of ['play', 'pause', 'ended', 'seeked']) a.addEventListener(ev, () => this.aviso(ev));
+    }
+    get tiempo() { return this.a.currentTime; }
+    get sonando() { return !this.a.paused && !this.a.ended; }
+    /* El sonido pasa por aquí para medir el ritmo y para que el video grabado lo lleve. */
+    conecta() {
+      if (this.ctx !== undefined) return;
+      this.ctx = null;
+      if (location.protocol === 'file:') return;
+      try {
+        if (navigator.audioSession) navigator.audioSession.type = 'playback';
+        const C = window.AudioContext || window.webkitAudioContext, ctx = new C(), s = ctx.createMediaElementSource(this.a);
+        s.connect(ctx.destination);
+        this.an = ctx.createAnalyser();
+        this.an.fftSize = 512;
+        this.an.smoothingTimeConstant = 0.45;
+        this.buf = new Uint8Array(this.an.frequencyBinCount);
+        s.connect(this.an);
+        this.salida = ctx.createMediaStreamDestination();
+        s.connect(this.salida);
+        this.ctx = ctx;
+      } catch { this.ctx = null; }
+    }
+    async reproducir() {
+      this.conecta();
+      const r = this.ctx && this.ctx.state !== 'running' ? this.ctx.resume().catch(() => {}) : null;
+      const p = this.a.play();
+      await r;
+      await p;
+    }
+    pausar() { this.a.pause(); }
+    ir(t) { this.a.currentTime = lim(t, 0, Math.max(0, (this.total || 1e9) - 0.05)); }
+    esperaSalto() {
+      return new Promise(r => {
+        if (!this.a.seeking) return r();
+        this.a.addEventListener('seeked', () => r(), { once: true });
+        setTimeout(r, 1500);
+      });
+    }
+    nivel() {
+      if (!this.an || !this.sonando) return 0;
+      this.an.getByteFrequencyData(this.buf);
+      let s = 0;
+      for (let k = 1; k < 7; k++) s += this.buf[k];
+      s /= 6 * 255;
+      this.media = (this.media ?? s) * 0.965 + s * 0.035;
+      this.pulso = Math.max(lim((s - this.media * 1.06) * 7), (this.pulso || 0) * 0.85);
+      return this.pulso;
+    }
+    pistas() { return this.salida ? this.salida.stream.getAudioTracks() : []; }
+    cerrar() {
+      this.aviso = () => {};
+      this.a.pause();
+      this.a.removeAttribute('src');
+      this.a.load();
+      if (this.ctx) this.ctx.close().catch(() => {});
+      if (this.url.startsWith('blob:')) URL.revokeObjectURL(this.url);
+    }
+  };
+
+  /* ---------- La canción suena en otra app: aquí solo corre el reloj ---------- */
+  LT.Reloj = class extends Musica {
+    constructor(total = 210) { super(); this.total = total; this.base = 0; this.marca = null; }
+    get tiempo() {
+      const t = this.marca == null ? this.base : this.base + (performance.now() - this.marca) / 1000;
+      if (this.total && t >= this.total && this.marca != null) { this.base = this.total; this.marca = null; queueMicrotask(() => this.aviso('ended')); }
+      return this.total ? Math.min(t, this.total) : t;
+    }
+    get sonando() { return this.marca != null; }
+    async reproducir() { if (this.marca == null) { if (this.total && this.base >= this.total - 0.05) this.base = 0; this.marca = performance.now(); this.aviso('play'); } }
+    pausar() { if (this.marca != null) { this.base = this.tiempo; this.marca = null; this.aviso('pause'); } }
+    ir(t) { this.base = lim(t, 0, this.total || 1e9); if (this.marca != null) this.marca = performance.now(); this.aviso('seeked'); }
+  };
+
+  /* ---------- YouTube ---------- */
+  LT.idYouTube = link => {
+    const s = String(link || '').trim();
+    if (/^[\w-]{11}$/.test(s)) return { id: s, t: 0 };
+    let u;
+    try { u = new URL(/^https?:/i.test(s) ? s : 'https://' + s); } catch { return null; }
+    const casa = u.hostname.replace(/^(www|m|music)\./, '');
+    let id = '';
+    if (casa === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
+    else if (casa === 'youtube.com' || casa === 'youtube-nocookie.com') id = u.searchParams.get('v') || (u.pathname.match(/^\/(?:embed|shorts|live|v)\/([\w-]{11})/) || [])[1] || '';
+    if (!/^[\w-]{11}$/.test(id)) return null;
+    const m = (u.searchParams.get('t') || u.searchParams.get('start') || '').match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
+    return { id, t: m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0 };
+  };
+
+  let api = null;
+  const cargarApi = () => api || (api = new Promise((bien, mal) => {
+    if (window.YT && window.YT.Player) return bien(window.YT);
+    window.onYouTubeIframeAPIReady = () => bien(window.YT);
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { api = null; mal(new Error('No pude abrir YouTube. Revisa tu internet y vuelve a intentar.')); };
+    document.head.append(s);
+  }));
+  const FALLAS = {
+    2: 'Ese link no es de un video de YouTube.',
+    5: 'YouTube no pudo reproducir este video aquí. Prueba con otra versión.',
+    100: 'Ese video ya no existe o es privado.',
+    101: 'YouTube no deja reproducir este video fuera de su sitio. Busca la misma canción con la palabra «lyrics» o «audio» y pega ese link.',
+    150: 'YouTube no deja reproducir este video fuera de su sitio. Busca la misma canción con la palabra «lyrics» o «audio» y pega ese link.',
+    153: 'YouTube no reconoce esta página. Ábrela con el iniciador del programa, no con doble clic en index.html.'
+  };
+  LT.YouTube = class extends Musica {
+    constructor(id, caja) {
+      super();
+      this.id = id;
+      this.est = -1;
+      this.base = 0;
+      this.marca = performance.now();
+      this.lista = cargarApi().then(YT => new Promise((bien, mal) => {
+        const d = document.createElement('div');
+        caja.replaceChildren(d);
+        this.p = new YT.Player(d, {
+          videoId: id, width: '100%', height: '100%',
+          playerVars: { playsinline: 1, rel: 0, origin: location.origin },
+          events: {
+            onReady: () => {
+              const v = this.p.getVideoData ? this.p.getVideoData() || {} : {};
+              this.titulo = v.title || '';
+              this.autor = v.author || '';
+              this.total = this.p.getDuration() || 0;
+              this.vivo = true;
+              bien();
+            },
+            onStateChange: ev => {
+              this.est = ev.data;
+              this.total = this.p.getDuration() || this.total;
+              this.base = this.p.getCurrentTime();
+              this.marca = performance.now();
+              this.aviso(ev.data === 1 ? 'play' : ev.data === 0 ? 'ended' : 'pause');
+            },
+            // en muchos celulares el primer toque tiene que ser sobre el video
+            onAutoplayBlocked: () => { this.falla && this.falla(new Error('Toca el video para que empiece. Después ya puedes usar los botones de aquí.')); },
+            onError: ev => { const f = new Error(FALLAS[ev.data] || 'YouTube no pudo reproducir este video.'); mal(f); this.falla && this.falla(f); }
+          }
+        });
+      }));
+      this.lista.catch(() => {});
+    }
+    /* YouTube solo dice la hora cada tanto; en medio la llevamos nosotros. */
+    get tiempo() {
+      if (!this.vivo) return this.base;
+      const r = this.p.getCurrentTime(), ya = performance.now();
+      if (this.est !== 1) return r;
+      const mia = this.base + (ya - this.marca) / 1000;
+      if (r !== this.ultima) {
+        this.ultima = r;
+        this.base = Math.abs(mia - r) > 0.4 ? r : mia + (r - mia) * 0.15;
+        this.marca = ya;
+        return this.base;
+      }
+      return Math.min(mia, r + 1.2);
+    }
+    /* Título y canal del video, para buscar la letra. */
+    async datos() {
+      try {
+        const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + this.id));
+        if (r.ok) { const j = await r.json(); return LT.limpiarTitulo(j.title || this.titulo, j.author_name || this.autor); }
+      } catch { /* quedan los datos del reproductor */ }
+      return LT.limpiarTitulo(this.titulo, this.autor);
+    }
+    get sonando() { return this.est === 1; }
+    async reproducir() {
+      if (!this.vivo) return;
+      this.p.playVideo();
+      clearTimeout(this.espera);
+      this.espera = setTimeout(() => { if (this.vivo && (this.est === -1 || this.est === 5) && this.falla) this.falla(new Error('Toca el video para que empiece. Después ya puedes usar los botones de aquí.')); }, 2200);
+    }
+    pausar() { if (this.vivo) this.p.pauseVideo(); }
+    ir(t) { if (this.vivo) { this.p.seekTo(t, true); this.base = t; this.marca = performance.now(); this.ultima = undefined; } }
+    cerrar() { this.aviso = () => {}; this.vivo = false; try { this.p.destroy(); } catch { /* ya no estaba */ } }
+  };
+
+  /* ---------- Datos que trae el archivo: título, artista, letra y carátula ---------- */
+  const texto = (b, enc) => {
+    const tipos = ['windows-1252', 'utf-16le', 'utf-16be', 'utf-8'];
+    let t = tipos[enc] || 'utf-8';
+    if (enc === 1) { if (b[0] === 0xFE && b[1] === 0xFF) t = 'utf-16be'; if ((b[0] === 0xFE && b[1] === 0xFF) || (b[0] === 0xFF && b[1] === 0xFE)) b = b.subarray(2); }
+    return new TextDecoder(t).decode(b);
+  };
+  const corte = (b, desde, enc) => {
+    const doble = enc === 1 || enc === 2;
+    for (let k = desde; k < b.length; k += doble ? 2 : 1) if (!b[k] && (!doble || !b[k + 1])) return [k, k + (doble ? 2 : 1)];
+    return [b.length, b.length];
+  };
+  const limpio = s => s.replace(/\0+$/, '').replace(/\0/g, ' / ').trim();
+  const u32 = (b, k) => b[k] * 16777216 + (b[k + 1] << 16) + (b[k + 2] << 8) + b[k + 3];
+  const imagen = (b, tipo) => new Blob([b], { type: /png/i.test(tipo) || (b[0] === 0x89 && b[1] === 0x50) ? 'image/png' : 'image/jpeg' });
+
+  const leerID3 = b => {
+    const r = {}, v = b[3], junto = k => (b[k] & 127) << 21 | (b[k + 1] & 127) << 14 | (b[k + 2] & 127) << 7 | (b[k + 3] & 127);
+    let d = b.subarray(10, 10 + junto(6)), k = 0;
+    if (b[5] & 128 && v < 4) { const s = []; for (let j = 0; j < d.length; j++) { s.push(d[j]); if (d[j] === 255 && d[j + 1] === 0) j++; } d = new Uint8Array(s); }
+    if (b[5] & 64) k = v === 4 ? ((d[0] & 127) << 21 | (d[1] & 127) << 14 | (d[2] & 127) << 7 | (d[3] & 127)) : u32(d, 0) + 4;
+    const cab = v === 2 ? 6 : 10;
+    while (k + cab < d.length && d[k]) {
+      const id = String.fromCharCode(...d.subarray(k, k + (v === 2 ? 3 : 4)));
+      const n = v === 2 ? (d[k + 3] << 16) + (d[k + 4] << 8) + d[k + 5] : v === 4 ? ((d[k + 4] & 127) << 21 | (d[k + 5] & 127) << 14 | (d[k + 6] & 127) << 7 | (d[k + 7] & 127)) : u32(d, k + 4);
+      if (n <= 0 || k + cab + n > d.length) break;
+      const f = d.subarray(k + cab, k + cab + n), enc = f[0];
+      if (id === 'TIT2' || id === 'TT2') r.titulo = limpio(texto(f.subarray(1), enc));
+      else if (id === 'TPE1' || id === 'TP1') r.artista = limpio(texto(f.subarray(1), enc));
+      else if (id === 'USLT' || id === 'ULT') { const [, q] = corte(f, 4, enc); r.letra = r.letra || texto(f.subarray(q), enc).replace(/\0/g, ''); }
+      else if (id === 'TXXX' || id === 'TXX') { const [a, q] = corte(f, 1, enc); if (/lyrics|letra|uslt/i.test(texto(f.subarray(1, a), enc))) r.letra = r.letra || texto(f.subarray(q), enc).replace(/\0/g, ''); }
+      else if (id === 'SYLT' && f[4] === 2) {
+        let [, q] = corte(f, 6, enc);
+        const filas = [];
+        while (q < f.length) { const [a, z] = corte(f, q, enc); if (z + 4 > f.length) break; const ms = u32(f, z); filas.push(`[${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(2).padStart(5, '0')}]${texto(f.subarray(q, a), enc).trim()}`); q = z + 4; }
+        if (filas.length > 2) r.letra = filas.join('\n');
+      } else if ((id === 'APIC' || id === 'PIC') && !r.caratula) {
+        let q = 1, tipo = '';
+        if (id === 'PIC') { tipo = String.fromCharCode(f[1], f[2], f[3]); q = 4; } else { while (f[q]) tipo += String.fromCharCode(f[q++]); q++; }
+        const [, z] = corte(f, q + 1, enc);
+        r.caratula = imagen(f.slice(z), tipo);
+      }
+      k += cab + n;
+    }
+    return r;
+  };
+  const leerMP4 = b => {
+    const r = {};
+    const hijos = (desde, hasta, f) => {
+      let k = desde;
+      while (k + 8 <= hasta) {
+        let n = u32(b, k), cab = 8;
+        if (n === 1) { n = u32(b, k + 8) * 4294967296 + u32(b, k + 12); cab = 16; }
+        if (n === 0) n = hasta - k;
+        if (n < 8) break;
+        f(String.fromCharCode(b[k + 4], b[k + 5], b[k + 6], b[k + 7]), k + cab, Math.min(hasta, k + n));
+        k += n;
+      }
+    };
+    const baja = (id, a, z) => {
+      if (id === 'moov' || id === 'udta') hijos(a, z, baja);
+      else if (id === 'meta') hijos(a + 4, z, baja);
+      else if (id === 'ilst') hijos(a, z, (que, x, y) => hijos(x, y, (d, p, q) => {
+        if (d !== 'data') return;
+        const v = b.subarray(p + 8, q), t = () => new TextDecoder().decode(v).trim();
+        if (que === '\u00A9nam') r.titulo = t();
+        else if (que === '\u00A9ART') r.artista = t();
+        else if (que === '\u00A9lyr') r.letra = t();
+        else if (que === 'covr' && !r.caratula) r.caratula = imagen(v.slice(), '');
+      }));
+    };
+    hijos(0, b.length, baja);
+    return r;
+  };
+  const leerFLAC = b => {
+    const r = {}, le = k => b[k] + (b[k + 1] << 8) + (b[k + 2] << 16) + b[k + 3] * 16777216;
+    let k = 4, fin = false;
+    while (!fin && k + 4 < b.length) {
+      fin = !!(b[k] & 128);
+      const tipo = b[k] & 127, n = (b[k + 1] << 16) + (b[k + 2] << 8) + b[k + 3];
+      let q = k + 4;
+      if (tipo === 4) {
+        q += 4 + le(q);
+        let c = le(q);
+        q += 4;
+        while (c-- > 0 && q < k + 4 + n) {
+          const l = le(q), s = new TextDecoder().decode(b.subarray(q + 4, q + 4 + l)), p = s.indexOf('='), id = s.slice(0, p).toUpperCase(), val = s.slice(p + 1).trim();
+          if (id === 'TITLE') r.titulo = val; else if (id === 'ARTIST') r.artista = val; else if (/^(SYNCED|UNSYNCED)?LYRICS$/.test(id)) r.letra = val;
+          q += 4 + l;
+        }
+      } else if (tipo === 6 && !r.caratula) {
+        q += 4;
+        const m = u32(b, q), mime = new TextDecoder().decode(b.subarray(q + 4, q + 4 + m));
+        q += 4 + m;
+        q += 4 + u32(b, q) + 16;
+        r.caratula = imagen(b.slice(q + 4, q + 4 + u32(b, q)), mime);
+      }
+      k += 4 + n;
+    }
+    return r;
+  };
+  LT.leerArchivo = async archivo => {
+    let r = {};
+    try {
+      const b = new Uint8Array(await archivo.arrayBuffer()), m = String.fromCharCode(...b.subarray(0, 12));
+      if (m.startsWith('ID3')) r = leerID3(b);
+      else if (m.slice(4, 8) === 'ftyp') r = leerMP4(b);
+      else if (m.startsWith('fLaC')) r = leerFLAC(b);
+    } catch { r = {}; }
+    if (!r.titulo) {
+      const n = archivo.name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').replace(/^\d{1,3}[\s.-]+/, '').trim(), d = LT.limpiarTitulo(n);
+      r.titulo = d.titulo;
+      r.artista = r.artista || d.artista;
+    }
+    return r;
+  };
+
+  /* Separa «Artista - Canción (Official Video)» en dos datos limpios. */
+  LT.limpiarTitulo = (titulo, autor = '') => {
+    let t = titulo.replace(/[([{][^)\]}]*\b(official|oficial|video|v[ií]deo|audio|lyrics?|letra|visuali[sz]er|hd|hq|4k|remaster(ed|izado)?|karaoke|clip|en vivo|live)\b[^)\]}]*[)\]}]/gi, ' ')
+      .replace(/\b(official (music )?video|video oficial|lyric video|audio oficial|con letra)\b/gi, ' ').replace(/\s*[|•].*$/, '').replace(/\s+/g, ' ').trim();
+    const a = autor.replace(/\s*-\s*topic$/i, '').replace(/vevo$/i, '').trim(), p = t.split(/\s+[-–—]\s+/);
+    if (p.length > 1) return { artista: p[0].trim(), titulo: p.slice(1).join(' - ').replace(/^["“«]|["”»]$/g, '').trim() };
+    return { artista: a, titulo: t.replace(/^["“«]|["”»]$/g, '').trim() || titulo };
+  };
+
+  /* ---------- Servicios abiertos: letra y carátula ---------- */
+  LT.buscarLetra = async (consulta, total) => {
+    const r = await fetch('https://lrclib.net/api/search?' + new URLSearchParams({ q: consulta }), { headers: { 'Lrclib-Client': 'Letrero 1.0 (uso personal)' } });
+    if (!r.ok) throw new Error('El buscador de letras no respondió (' + r.status + '). Intenta de nuevo en un momento.');
+    const lista = (await r.json()).filter(x => !x.instrumental && (x.syncedLyrics || x.plainLyrics));
+    const lejos = x => (total ? Math.min(60, Math.abs((x.duration || 0) - total)) : 0);
+    return lista.sort((a, b) => (!!b.syncedLyrics - !!a.syncedLyrics) || lejos(a) - lejos(b)).slice(0, 10)
+      .map(x => ({ titulo: x.trackName || x.name || '', artista: x.artistName || '', disco: x.albumName || '', dura: x.duration || 0, conTiempo: !!x.syncedLyrics, letra: x.syncedLyrics || x.plainLyrics }));
+  };
+  LT.buscarCaratula = async (titulo, artista) => {
+    const l = s => s.replace(/["\\]/g, ' ').trim(), q = `recording:"${l(titulo)}"` + (artista ? ` AND artist:"${l(artista)}"` : '');
+    let r;
+    for (let k = 0; k < 4; k++) {          // a veces está ocupado y pide esperar
+      r = await fetch('https://musicbrainz.org/ws/2/recording?' + new URLSearchParams({ query: q, fmt: 'json', limit: '8' }));
+      if (r.status !== 503) break;
+      await new Promise(z => setTimeout(z, 1300));
+    }
+    if (!r.ok) throw new Error('El archivo de carátulas no respondió. Intenta de nuevo o elige una imagen tuya.');
+    const grupos = [];
+    for (const x of (await r.json()).recordings || []) for (const d of x.releases || []) { const g = d['release-group'] && d['release-group'].id; if (g && !grupos.includes(g)) grupos.push(g); }
+    for (const g of grupos.slice(0, 6)) {
+      try { const i = await fetch('https://coverartarchive.org/release-group/' + g + '/front-500'); if (i.ok) return await i.blob(); } catch { /* sigue con la próxima */ }
+    }
+    throw new Error('No encontré la carátula de esta canción. Elige una imagen tuya.');
+  };
+})();

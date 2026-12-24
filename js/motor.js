@@ -1,0 +1,194 @@
+'use strict';
+/* Letrero: el motor. Toma el proyecto y un segundo de la canción, y dibuja ese cuadro. */
+(() => {
+  const LT = Letrero;
+  const { U, lim, suave } = LT;
+
+  LT.proyectoNuevo = () => ({
+    titulo: '', artista: '', lineas: [],
+    inicio: 0, dura: 30, desfase: 0,
+    estilos: ['ventana'], cada: 4, unico: true,
+    efectos: [], modoEfectos: 'juntos', fuerza: 1,
+    pal: {}, letra: '', tamano: 1, lugar: 'libre', fondo: 'estilo',
+    formato: '9:16', calidad: 720
+  });
+
+  /* ---------- Preparar las líneas ---------- */
+  /* Devuelve las líneas con inicio, fin y tiempo de voz, desde el minuto elegido. */
+  LT.preparar = (p, desde, total) => {
+    const d = p.desfase || 0, fin = total || 0;
+    const con = p.lineas.filter(l => l.t != null).map(l => ({ ...l, t: Math.max(0, l.t + d) })).sort((a, b) => a.t - b.t);
+    const salida = [];
+    con.forEach((l, k) => {
+      if (!l.texto.trim()) return;
+      const sig = con[k + 1], largo = l.texto.length;
+      const tope = sig ? sig.t : Math.max(l.t + 4, fin && fin - l.t < 8 ? fin : 0), voz0 = Math.max(1.1, largo * 0.085 + 0.5);
+      const hueco = tope - l.t, corte = hueco > Math.max(6, voz0 * 2.4) ? l.t + Math.max(5, voz0 * 1.8) : tope;
+      salida.push({ t: l.t, fin: corte, voz: Math.min((corte - l.t) * 0.9, voz0 * 1.25), texto: l.texto.trim(), estilo: l.estilo || '', n: salida.length });
+    });
+    let r = salida.filter(l => l.fin > desde + 0.15);
+    r.forEach(l => { if (l.t < desde) { l.voz = Math.max(0.5, l.voz - (desde - l.t)); l.t = desde; } });
+    if (!r.length || r[0].t - desde > 1.1) {
+      const texto = p.titulo || (r.length ? 'Letrero' : 'Aquí va tu canción');
+      const hasta = r.length ? r[0].t : desde + 6;
+      r.unshift({ t: desde, fin: hasta, voz: Math.min(2, (hasta - desde) * 0.7), texto, intro: true, estilo: r[0] ? r[0].estilo : '', n: -1 });
+    }
+    // turnos de estilo
+    const lista = p.estilos.length ? p.estilos : ['ventana'];
+    let cuenta = 0;
+    r.forEach(l => {
+      const turno = lista[Math.floor(cuenta / p.cada) % lista.length];
+      l.id = LT.estilos[l.estilo] ? l.estilo : turno;
+      if (!l.intro) cuenta++;
+    });
+    if (r.length > 1 && r[0].intro) r[0].id = r[1].id;
+    // tramos seguidos con el mismo estilo
+    const tramos = [];
+    r.forEach((l, k) => {
+      let u = tramos[tramos.length - 1];
+      if (!u || u.id !== l.id) tramos.push(u = { id: l.id, lineas: [], t: l.t, k: tramos.length });
+      u.lineas.push(l);
+      u.ultimo = k === r.length - 1;
+    });
+    r.forEach((l, k) => { l.orden = k; });
+    return { lineas: r, tramos };
+  };
+
+  /* La línea que suena en el segundo t (la última que ya empezó). */
+  const buscar = (lista, t) => {
+    let a = 0, b = lista.length - 1, r = -1;
+    while (a <= b) { const m = (a + b) >> 1; if (lista[m].t <= t + 1e-4) { r = m; a = m + 1; } else b = m - 1; }
+    return r;
+  };
+  LT.buscar = buscar;
+
+  const entornoTramo = (g, base, tramo, t) => {
+    const i = Math.max(0, buscar(tramo.lineas, t)), l = tramo.lineas[i], P = LT.estilos[tramo.id].paletas;
+    const p = base.p, propia = LT.letras.find(x => x.id === p.letra && x.id);
+    return {
+      ...base, t, lineas: tramo.lineas, i, tramo: tramo.k, final: tramo.ultimo,
+      s: Math.max(0, t - l.t), dur: Math.max(0.3, l.fin - l.t), voz: Math.max(0.3, l.voz),
+      pal: P[(p.pal[tramo.id] || 0) % P.length], k: p.tamano, fam: p.letra,
+      letra: (fam, peso = 400) => (propia ? { fam: propia.id, peso: propia.peso } : { fam, peso })
+    };
+  };
+
+  /* Qué efectos salen en este momento. */
+  const activos = (p, orden) => {
+    const lista = p.efectos.filter(x => LT.efectos[x]);
+    if (p.modoEfectos === 'turnos' && lista.length > 1) return [lista[Math.max(0, orden) % lista.length]];
+    return lista;
+  };
+
+  /* Dibuja un cuadro. `listo` viene de LT.preparar y `cv` es el lienzo de `c`. */
+  LT.cuadro = (c, cv, o) => {
+    const { W, H, S, t, p, listo, nivel = 0, mini = false } = o;
+    c.setTransform(S, 0, 0, S, 0, 0);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+    c.shadowColor = 'transparent';
+    const foto = p.fondo !== 'estilo' && o.foto ? o.foto : null;
+    const base = {
+      W, H, S, p, mini, nivel, foto, fotoId: foto ? o.fotoId || 'f' : '', version: o.version || 0, total: o.total || 0,
+      titulo: p.titulo, artista: p.artista, libre: p.lugar !== 'centro', marca: `${p.lugar}|${p.letra}|${p.tamano}|${W}x${H}|${p.titulo}|${p.artista}`
+    };
+    const { lineas, tramos } = listo, ahora = Math.max(0, buscar(lineas, t));
+    let k = 0;
+    while (k < tramos.length - 1 && tramos[k + 1].t <= t + 1e-4) k++;
+    const tramo = tramos[k], golpes = [];
+    for (let j = ahora; j >= 0 && t - lineas[j].t < 3.2; j--) golpes.push({ s: Math.max(0, t - lineas[j].t), n: lineas[j].n + 2 });
+    base.golpes = golpes;
+    const usa = activos(p, lineas[ahora].n), z = p.fuerza;
+
+    // cámara
+    let mx = 0, my = 0, mg = 0, mz = 1;
+    for (const id of usa) if (LT.efectos[id].clase === 'camara') { const m = LT.efectos[id].mueve({ ...base, t }, z); mx += m.x; my += m.y; mg += m.g; mz *= m.z; }
+    c.save();
+    if (mz !== 1 || mx || my || mg) {
+      c.fillStyle = '#000';
+      c.fillRect(0, 0, W, H);
+      c.translate(W / 2 + mx, H / 2 + my);
+      c.rotate(mg);
+      c.scale(mz, mz);
+      c.translate(-W / 2, -H / 2);
+    }
+    // estilo, con empujón cuando cambia de uno a otro
+    const pinta = (tr, tt) => {
+      c.save();
+      c.beginPath();
+      c.rect(-4 * U, -4 * U, W + 8 * U, H + 8 * U);
+      c.clip();
+      LT.estilos[tr.id].dibuja(c, entornoTramo(c, base, tr, tt));
+      c.restore();
+    };
+    const cambio = t - tramo.t, D = 0.36;
+    if (k > 0 && cambio < D) {
+      const q = suave(cambio / D), lado = k % 4, dx = [1, 0, -1, 0][lado] * W, dy = [0, 1, 0, -1][lado] * H;
+      c.save(); c.translate(-dx * q, -dy * q); pinta(tramos[k - 1], tramo.t - 0.02); c.restore();
+      c.save(); c.translate(dx * (1 - q), dy * (1 - q)); pinta(tramo, t); c.restore();
+    } else pinta(tramo, t);
+    c.restore();
+    // encima y final
+    for (const clase of ['encima', 'final']) for (const id of usa) {
+      const ef = LT.efectos[id];
+      if (ef.clase !== clase) continue;
+      c.save();
+      ef.dibuja(c, { ...base, t }, z, cv);
+      c.restore();
+    }
+  };
+
+  /* ---------- Letra: leer y escribir ---------- */
+  const seg = (h, m, s, f) => (+h || 0) * 3600 + (+m) * 60 + (+s) + (f ? +('0.' + f) : 0);
+
+  /* Entiende .lrc, .srt, .vtt y texto simple. */
+  LT.leerLetra = texto => {
+    texto = String(texto || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+    const r = { titulo: '', artista: '', lineas: [], conTiempo: false };
+    if (/-->/.test(texto)) {
+      for (const b of texto.split(/\n\s*\n/)) {
+        const m = b.match(/(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})\s*-->\s*(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})[^\n]*\n([\s\S]*)/);
+        if (!m) continue;
+        const t = m[9].replace(/<[^>]+>/g, '').replace(/\{[^}]+\}/g, '').split('\n').map(x => x.trim()).filter(Boolean).join(' ');
+        const fin = seg(m[5], m[6], m[7], m[8]);
+        r.lineas.push({ t: seg(m[1], m[2], m[3], m[4]), texto: t });
+        r.lineas.push({ t: fin, texto: '' });
+      }
+      r.lineas.sort((a, b) => a.t - b.t || (a.texto ? 1 : -1));
+      r.lineas = r.lineas.filter((l, k, a) => l.texto || !a[k + 1] || a[k + 1].t - l.t > 1.2);
+      r.conTiempo = r.lineas.length > 0;
+      return r;
+    }
+    let desfase = 0;
+    const con = [], sin = [];
+    for (const cruda of texto.split('\n')) {
+      const meta = cruda.match(/^\s*\[(ti|ar|al|au|by|re|ve|length|offset|la|tool)\s*:\s*(.*?)\]\s*$/i);
+      if (meta) {
+        const k = meta[1].toLowerCase();
+        if (k === 'ti') r.titulo = meta[2];
+        if (k === 'ar') r.artista = meta[2];
+        if (k === 'offset') desfase = (parseFloat(meta[2]) || 0) / 1000;
+        continue;
+      }
+      const marcas = [...cruda.matchAll(/\[(?:(\d+):)?(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g)];
+      const t = cruda.replace(/\[(?:\d+:)?\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/g, '').replace(/<\d+:\d+(?:[.:]\d+)?>/g, '').replace(/\s+/g, ' ').trim();
+      if (marcas.length) marcas.forEach(m => con.push({ t: Math.max(0, seg(m[1], m[2], m[3], m[4]) - desfase), texto: /^[♪♫\s]*$/.test(t) ? '' : t }));
+      else if (t && !/^\[[^\]]*\]$/.test(t)) sin.push({ t: null, texto: t });
+    }
+    r.conTiempo = con.length > 0;
+    r.lineas = r.conTiempo ? con.sort((a, b) => a.t - b.t) : sin;
+    return r;
+  };
+  LT.escribirLetra = p => {
+    const m = t => { const s = Math.max(0, t); return `[${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(2).padStart(5, '0')}]`; };
+    return [p.titulo && `[ti:${p.titulo}]`, p.artista && `[ar:${p.artista}]`, ...p.lineas.filter(l => l.t != null).map(l => m(l.t + (p.desfase || 0)) + l.texto)].filter(Boolean).join('\n') + '\n';
+  };
+  /* Reparte tiempos parejos cuando la letra no los trae. */
+  LT.repartir = (lineas, desde, hasta) => {
+    const con = lineas.filter(l => l.texto.trim()), peso = l => l.texto.length + 9, total = con.reduce((a, l) => a + peso(l), 0);
+    let x = 0;
+    return con.map(l => { const t = desde + (hasta - desde) * x / total; x += peso(l); return { ...l, t: Math.round(t * 100) / 100 }; });
+  };
+
+  void lim;
+})();

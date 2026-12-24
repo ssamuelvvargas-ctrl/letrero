@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Letrero de canciones</title>
+<meta name="description" content="Pon la letra de tus canciones en pantalla con doce estilos, efectos y video para compartir.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffcb05">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono-192.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffcb05'/%3E%3Cpath d='M9 6h6v14h9v6H9z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/fuentes.css">
+<link rel="stylesheet" href="css/letrero.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></symbol>
+  <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M6 4.5h4.4v15H6zM13.6 4.5H18v15h-4.4z"/></symbol>
+  <symbol id="i-inicio" viewBox="0 0 24 24"><path d="M5 5h3v14H5zM19.5 5v14L9 12z"/></symbol>
+  <symbol id="i-grande" viewBox="0 0 24 24"><path d="M4 4h6v2.6H6.6V10H4zM14 4h6v6h-2.6V6.6H14zM4 14h2.6v3.4H10V20H4zM17.4 14H20v6h-6v-2.6h3.4z"/></symbol>
+  <symbol id="i-chico" viewBox="0 0 24 24"><path d="M7.4 4H10v6H4V7.4h3.4zM14 4h2.6v3.4H20V10h-6zM4 14h6v6H7.4v-3.4H4zM14 14h6v2.6h-3.4V20H14z"/></symbol>
+  <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></symbol>
+</svg>
+
+<main id="todo">
+  <section class="campo" aria-label="Vista previa">
+    <div class="poste">
+      <h1>Letrero</h1>
+    </div>
+    <div class="escena" id="escena">
+      <canvas id="lienzo" role="img" aria-label="La letra de la canción con el estilo elegido"></canvas>
+      <div id="conteo" class="conteo" hidden></div>
+      <div id="grabando" class="grabando" hidden><span id="grabando-t"></span><button class="b" id="parar" type="button">Detener</button></div>
+    </div>
+    <div class="botones">
+      <button id="play" class="redondo principal" type="button" aria-label="Reproducir"><svg><use href="#i-play"/></svg></button>
+      <button id="volver" class="redondo" type="button" aria-label="Volver al inicio elegido" title="Volver al inicio elegido"><svg><use href="#i-inicio"/></svg></button>
+      <button id="grande" class="redondo" type="button" aria-label="Ver en grande" title="Ver en grande"><svg><use href="#i-grande"/></svg></button>
+      <button id="ir-grabar" class="redondo rec" type="button" aria-label="Ir a grabar video" title="Grabar video"><svg><use href="#i-rec"/></svg></button>
+    </div>
+    <div class="pantalla-yt" id="yt" hidden><div id="yt-caja"></div></div>
+    <div class="tiempo">
+      <output id="hora" for="barra">0:00</output>
+      <div class="pista"><canvas id="marcas" aria-hidden="true"></canvas><input type="range" id="barra" min="0" max="100" step="0.05" value="0" aria-label="Momento de la canción"></div>
+      <span id="total">0:00</span>
+      <div class="arranque">
+        <label for="inicio">Empezar en</label>
+        <input id="inicio" type="text" value="0:00" autocomplete="off" aria-label="Empezar en el minuto">
+        <button id="aqui" class="b" type="button">Usar este momento</button>
+      </div>
+    </div>
+    <p id="aviso" class="aviso" role="status" hidden></p>
+  </section>
+
+  <section class="mesa" aria-label="Controles">
+    <div class="tiras" role="tablist" aria-label="Secciones">
+      <button role="tab" id="t-cancion" aria-controls="p-cancion" aria-selected="false" tabindex="-1" type="button">Canción</button>
+      <button role="tab" id="t-letra" aria-controls="p-letra" aria-selected="false" tabindex="-1" type="button">Letra</button>
+      <button role="tab" id="t-estilos" aria-controls="p-estilos" aria-selected="true" type="button">Estilos</button>
+      <button role="tab" id="t-efectos" aria-controls="p-efectos" aria-selected="false" tabindex="-1" type="button">Efectos</button>
+      <button role="tab" id="t-grabar" aria-controls="p-grabar" aria-selected="false" tabindex="-1" type="button">Grabar</button>
+    </div>
+
+    <div role="tabpanel" id="p-cancion" aria-labelledby="t-cancion" hidden>
+      <div class="seg" id="fuente" role="group" aria-label="De dónde sale la canción">
+        <button type="button" data-v="archivo">Mi archivo</button>
+        <button type="button" data-v="youtube">YouTube</button>
+        <button type="button" data-v="spotify">Spotify</button>
+      </div>
+      <div data-fuente="archivo">
+        <label class="soltar" id="soltar"><input id="f-audio" type="file" accept="audio/*,video/mp4,.mp3,.m4a,.flac,.wav,.ogg,.aac"><strong>Elegir una canción</strong><span>MP3, M4A, WAV o FLAC. El archivo no sale de tu equipo.</span></label>
+        <p id="nombre-audio" class="dato"></p>
+        <p class="nota" id="nota-youtube" hidden>¿Prefieres YouTube? Úsalo en el programa local: las páginas publicadas en Claude no pueden cargar videos de otros sitios.</p>
+      </div>
+      <form data-fuente="youtube" id="form-yt" hidden>
+        <label for="yt-link">Link del video</label>
+        <div class="fila"><input id="yt-link" type="text" inputmode="url" placeholder="https://youtu.be/…" autocomplete="off"><button class="b fuerte" type="submit">Cargar</button></div>
+        <p class="nota">Si el link trae un minuto, la canción empieza ahí. El video debe quedar a la vista mientras suena.</p>
+      </form>
+      <div data-fuente="spotify" hidden>
+        <label for="sp-link">Link de la canción en Spotify (opcional)</label>
+        <div class="fila"><input id="sp-link" type="text" inputmode="url" placeholder="https://open.spotify.com/track/…" autocomplete="off"><a class="b" id="sp-abrir" target="_blank" rel="noopener" hidden>Abrir</a></div>
+        <label for="sp-dura">Duración de la canción</label>
+        <input id="sp-dura" class="corto" type="text" inputmode="numeric" value="3:30" autocomplete="off">
+        <ol class="pasos">
+          <li>Deja la canción lista en Spotify, en el minuto donde quieres empezar.</li>
+          <li>Toca reproducir aquí y espera el 3, 2, 1.</li>
+          <li>Dale play en Spotify cuando desaparezca el 1.</li>
+        </ol>
+        <p class="nota">¿Spotify está en este mismo celular? Ponla a sonar, vuelve aquí y, en Letra, toca el tiempo de la línea que estás oyendo: la letra sigue desde ahí.</p>
+        <p class="nota">La música suena en Spotify; esta página no se conecta a tu cuenta. Sirve igual con cualquier otra app.</p>
+      </div>
+      <div class="par">
+        <div><label for="titulo">Título</label><input id="titulo" type="text" autocomplete="off"></div>
+        <div><label for="artista">Artista</label><input id="artista" type="text" autocomplete="off"></div>
+      </div>
+    </div>
+
+    <div role="tabpanel" id="p-letra" aria-labelledby="t-letra" hidden>
+      <div id="zona-letra">
+        <form id="form-letra">
+          <label for="q-letra">Buscar la letra</label>
+          <div class="fila"><input id="q-letra" type="text" placeholder="Canción y artista" autocomplete="off"><button class="b fuerte" type="submit">Buscar</button></div>
+        </form>
+        <p class="nota" id="nota-buscar" hidden>Busca tu canción en <a href="https://lrclib.net" target="_blank" rel="noopener">lrclib.net</a>, copia la letra con tiempos y pégala aquí. En el programa local la búsqueda es automática.</p>
+        <ul id="resultados" class="resultados"></ul>
+        <details id="pegar">
+          <summary>Pegar o abrir una letra</summary>
+          <label for="t-letra-texto" class="oculto">Letra</label>
+          <textarea id="t-letra-texto" rows="7" placeholder="Una línea por renglón. Si trae tiempos como [00:12.50], también se usan."></textarea>
+          <div class="fila"><button class="b fuerte" id="usar-letra" type="button">Usar esta letra</button><label class="b archivo"><input id="f-letra" type="file" accept=".lrc,.srt,.vtt,.txt,text/plain">Abrir archivo</label></div>
+        </details>
+        <div id="sin-tiempos" class="llamado" hidden>
+          <p>Esta letra no trae tiempos. Márcalos mientras suena la canción, o repártelos parejo y corrige después.</p>
+          <div class="fila"><button class="b fuerte" id="marcar" type="button">Marcar tocando</button><button class="b" id="repartir" type="button">Repartir parejo</button></div>
+        </div>
+        <div id="con-lineas">
+          <div class="ajuste" role="group" aria-label="Mover toda la letra">
+            <span>Mover toda la letra</span>
+            <button class="b" type="button" data-mover="-0.5">−0,5</button><button class="b" type="button" data-mover="-0.1">−0,1</button>
+            <output id="desfase">0 s</output>
+            <button class="b" type="button" data-mover="0.1">+0,1</button><button class="b" type="button" data-mover="0.5">+0,5</button>
+          </div>
+          <button class="b ancho" id="calzar" type="button" disabled>Toca una línea para cuadrar la letra con ella</button>
+          <ol id="lineas" class="lineas"></ol>
+          <div class="fila"><button class="b" id="remarcar" type="button">Volver a marcar tiempos</button><button class="b" id="bajar-letra" type="button">Guardar letra</button></div>
+        </div>
+      </div>
+      <div id="marcador" class="marcador" hidden>
+        <p id="marcador-cuenta"></p>
+        <button id="golpe" type="button"><small>Toca cuando empiece</small><span id="marcador-linea"></span></button>
+        <div class="fila"><button class="b" id="deshacer" type="button">Deshacer</button><button class="b" id="terminar" type="button">Terminar</button></div>
+      </div>
+    </div>
+
+    <div role="tabpanel" id="p-estilos" aria-labelledby="t-estilos">
+      <div class="seg" id="modo-estilos" role="group" aria-label="Cuántos estilos usar">
+        <button type="button" data-v="uno">Uno solo</button><button type="button" data-v="varios">Varios</button><button type="button" data-v="todos">Todos</button>
+      </div>
+      <div class="cada" id="cada" hidden>
+        <span>Cambiar de estilo cada</span>
+        <div class="seg chico" role="group" aria-label="Cada cuántas líneas cambia"><button type="button" data-v="1">1 línea</button><button type="button" data-v="2">2</button><button type="button" data-v="4">4</button><button type="button" data-v="8">8</button></div>
+      </div>
+      <div class="rejilla" id="rejilla-estilos"></div>
+      <div class="grupo">
+        <span class="rotulo" id="rotulo-lugar">Dónde sale la letra</span>
+        <div class="seg" id="lugar" role="group" aria-labelledby="rotulo-lugar"><button type="button" data-v="centro">En el centro</button><button type="button" data-v="libre">En cualquier lugar</button></div>
+      </div>
+      <div class="grupo">
+        <span class="rotulo" id="rotulo-colores">Colores</span>
+        <div class="colores" id="colores" role="group" aria-labelledby="rotulo-colores"></div>
+      </div>
+      <div class="grupo">
+        <span class="rotulo" id="rotulo-tipos">Tipo de letra</span>
+        <div class="tipos" id="tipos" role="group" aria-labelledby="rotulo-tipos"></div>
+      </div>
+      <div class="grupo">
+        <label for="tamano">Tamaño de la letra</label>
+        <input id="tamano" type="range" min="0.7" max="1.3" step="0.05" value="1">
+      </div>
+      <div class="grupo">
+        <span class="rotulo" id="rotulo-fondo">Fondo</span>
+        <div class="seg" id="fondo" role="group" aria-labelledby="rotulo-fondo"><button type="button" data-v="estilo">El del estilo</button><button type="button" data-v="foto">Carátula o foto</button></div>
+        <div id="zona-foto" class="foto" hidden>
+          <canvas id="foto-mini" width="144" height="144" hidden></canvas>
+          <div><label class="b archivo"><input id="f-foto" type="file" accept="image/*">Elegir imagen</label><button class="b" id="buscar-caratula" type="button">Buscar carátula</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div role="tabpanel" id="p-efectos" aria-labelledby="t-efectos" hidden>
+      <div class="fila"><button class="b" id="ef-todos" type="button">Todos</button><button class="b" id="ef-ninguno" type="button">Ninguno</button></div>
+      <div class="cada" id="ef-modo" hidden>
+        <span>Cómo salen</span>
+        <div class="seg chico" role="group" aria-label="Cómo salen los efectos"><button type="button" data-v="juntos">Todos juntos</button><button type="button" data-v="turnos">Uno por línea</button></div>
+      </div>
+      <div class="rejilla" id="rejilla-efectos"></div>
+      <div class="grupo">
+        <label for="fuerza">Fuerza de los efectos</label>
+        <input id="fuerza" type="range" min="0.4" max="1.6" step="0.1" value="1">
+      </div>
+    </div>
+
+    <div role="tabpanel" id="p-grabar" aria-labelledby="t-grabar" hidden>
+      <div class="grupo primero">
+        <span class="rotulo" id="rotulo-formato">Forma del video</span>
+        <div class="seg formas" id="formato" role="group" aria-labelledby="rotulo-formato"><button type="button" data-v="9:16"><i style="width:14px;height:25px"></i>Vertical</button><button type="button" data-v="1:1"><i style="width:21px;height:21px"></i>Cuadrado</button><button type="button" data-v="16:9"><i style="width:30px;height:17px"></i>Horizontal</button></div>
+      </div>
+      <div class="grupo">
+        <span class="rotulo" id="rotulo-dura">Cuánto dura</span>
+        <div class="seg" id="dura" role="group" aria-labelledby="rotulo-dura"><button type="button" data-v="15">15 s</button><button type="button" data-v="30">30 s</button><button type="button" data-v="60">60 s</button><button type="button" data-v="0">Toda</button></div>
+      </div>
+      <div class="grupo">
+        <span class="rotulo" id="rotulo-calidad">Calidad</span>
+        <div class="seg" id="calidad" role="group" aria-labelledby="rotulo-calidad"><button type="button" data-v="720">Normal (720p)</button><button type="button" data-v="1080">Alta (1080p)</button></div>
+      </div>
+      <p id="resumen" class="dato"></p>
+      <button id="grabar" class="b rec ancho" type="button">Grabar video</button>
+      <p class="nota" id="nota-audio"></p>
+      <div id="resultado" class="resultado" hidden>
+        <video id="video" controls playsinline></video>
+        <button class="b fuerte ancho" id="compartir" type="button" hidden>Compartir o guardar en Fotos</button>
+        <button class="b fuerte ancho" id="guardar" type="button">Guardar video</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="js/base.js"></script>
+<script src="js/estilos-a.js"></script>
+<script src="js/estilos-b.js"></script>
+<script src="js/efectos.js"></script>
+<script src="js/motor.js"></script>
+<script src="js/musica.js"></script>
+<script src="js/grabar.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
