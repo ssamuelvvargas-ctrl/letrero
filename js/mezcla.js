@@ -290,6 +290,8 @@
 
   /* ---------- Dónde va cada tarjeta ---------- */
   const acomodos = new Map();
+  const RAS = { brillo: 1, cromo: 1, globos: 1, grafiti: 1, karaoke: 1, recortes: 1, gigante: 1, sub: 1, cintas: 1, neon: 1, led: 1 };   // sin margen: el emoji va más afuera para no tapar la letra
+  const LADOS = [[1, -1], [-1, -1], [1, 1], [-1, 1], [1, 0], [-1, 0], [0, -1], [0, 1]];
   const encima = (a, b) => Math.max(0, Math.min(a.x + a.w / 2, b.x + b.w / 2) - Math.max(a.x - a.w / 2, b.x - b.w / 2)) * Math.max(0, Math.min(a.y + a.h / 2, b.y + b.h / 2) - Math.max(a.y - a.h / 2, b.y - b.h / 2));
   const GIRA = LT.gira = { notas: 0.16, recibo: 0.14, periodico: 0.18, karaoke: 0.1, brillo: 0.08, recortes: 0.08, chat: 0.06, gigante: 0.06 };
   const entorno = (e, l) => {
@@ -297,7 +299,7 @@
     return { ...e, W: 1080, H: 1920, libre: false, foto: null, fotoId: '', imagen: e.video && e.video.videoWidth && e.video.readyState >= 2 ? e.video : e.foto, pal: P[(e.p.pal[l.id] || 0) % P.length], marca: `obj|${e.fam}|${e.p.tamano}|${e.titulo}|${e.artista}` };
   };
   const acomoda = (c, e, lineas) => {
-    const u = e.hueco, clave = `${e.version}|${e.W}x${e.H}|${e.S.toFixed(3)}|${lineas.length}|${lineas[0].t}|${u ? [u.x, u.y, u.w, u.h].map(Math.round) : ''}|${e.arriba}|${e.abajo}|${e.p.lugar}|${lineas.map(l => l.id).join()}`;
+    const u = e.hueco, clave = `${e.version}|${e.W}x${e.H}|${e.S.toFixed(3)}|${lineas.length}|${lineas[0].t}|${u ? [u.x, u.y, u.w, u.h].map(Math.round) : ''}|${e.arriba}|${e.abajo}|${e.p.lugar}|${lineas.map(l => l.id).join()}|${lineas.map(l => (l.iconos || []).length).join('')}`;
     if (acomodos.has(clave)) return acomodos.get(clave);
     const { W, H: Al } = e, x0 = 2.6 * U, x1 = W - 2.6 * U, y0 = e.arriba, y1 = Al - e.abajo, alta = Al > W * 1.2, ancha = W > Al * 1.2;
     const max = W * (alta ? (u ? 0.52 : 0.6) : ancha ? 0.32 : 0.5) * (e.mini ? 1.25 : 1), libre = (x1 - x0) * (y1 - y0) - (u ? (u.w + 3 * U) * (u.h + 3 * U) : 0);
@@ -323,6 +325,7 @@
         const q = (n * 11 + k) + 1, a = { w, h, z, g, x: x0 + w / 2 + ((0.5 + q * 0.7548776662) % 1) * Math.max(0, x1 - x0 - w), y: y0 + h / 2 + ((0.5 + q * 0.569840291) % 1) * Math.max(0, y1 - y0 - h) };
         let nota = 0;
         for (let j = 1; j < K && n - j >= 0; j++) if (r[n - j].fin > n) nota += encima(a, r[n - j]) / Math.min(w * h, r[n - j].w * r[n - j].h) * (j === 1 ? 8 : 2.2 - j * 0.3);
+        for (let j = 1; j < K && n - j >= 0; j++) if (r[n - j].fin > n) for (const ic of r[n - j].ic) nota += encima(a, ic) / (w * h) * 2.4;
         if (u) nota += encima({ ...a, w: w + 2 * U, h: h + 2 * U }, { x: u.x + u.w / 2, y: u.y + u.h / 2, w: u.w, h: u.h }) / (w * h) * 60;
         if (!u && (e.foto || e.video)) nota += encima(a, { x: W / 2, y: Al * 0.44, w: W * 0.36, h: Al * 0.26 }) / (w * h) * 0.32;   // deja ver el centro de la imagen
         if (!mejor || nota < mejor.nota - 1e-6) mejor = { ...a, nota };
@@ -331,6 +334,25 @@
       mejor.fin = n + K;
       // la tarjeta vieja que queda tapada se va cuando llega la nueva
       for (let j = 1; j < K && n - j >= 0; j++) { const v = r[n - j]; if (v.fin > n && encima(mejor, v) / (v.w * v.h) > 0.045) v.fin = n; }
+      // cada emoji busca el lado más despejado de su tarjeta
+      mejor.ic = [];
+      const vecinas = r.slice(Math.max(0, n - K + 1)).filter(v => v.fin > n);
+      (l.iconos || []).forEach((ic, j) => {
+        const d = (j ? 12 : 18) * U * (u ? 0.86 : 1) * lim(0.45 + mejor.z * 0.62, 0.7, 1), fx = RAS[l.id] ? 0.3 : 0.14, fy = RAS[l.id] ? 0.42 : 0.28;
+        let b = null;
+        LADOS.forEach(([px, py], k) => {
+          const a = { x: mejor.x + px * (mejor.w / 2 + d * (py ? fx : RAS[l.id] ? 0.58 : 0.5)), y: mejor.y + py * (mejor.h / 2 + d * (px ? (py > 0 ? 0.42 : fy) : 0.5)), w: d, h: d, d };
+          // al centro van a los lados, que es donde sobra espacio
+          if (!e.libre) { a.x = mejor.x + ((l.n + j) % 2 ? -1 : 1) * Math.min(mejor.w / 2 + d * (RAS[l.id] ? 0.6 : 0.5), W / 2 - d * 0.56); a.y = mejor.y + py * mejor.h * 0.2; }
+          const fuera = 1 - encima(a, { x: W / 2, y: (y0 + y1) / 2, w: W - 1.6 * U, h: y1 - y0 + 4 * U }) / (d * d);
+          let nota = fuera * 7 + encima(a, mejor) / (d * d) * 1.2 + azar(l.n + 2, k, 53) * 0.12 + (px && py ? 0 : 0.1);
+          for (const v of vecinas) { nota += encima(a, v) / (d * d) * 3; for (const o of v.ic) nota += encima(a, o) / (d * d) * 2.5; }
+          for (const o of mejor.ic) nota += encima(a, o) / (d * d) * 5;
+          if (u) nota += encima(a, { x: u.x + u.w / 2, y: u.y + u.h / 2, w: u.w, h: u.h }) / (d * d) * 30;
+          if (!b || nota < b.nota) b = { ...a, nota, g: (px || 1) * 0.13 };
+        });
+        mejor.ic.push(b);
+      });
       r.push(mejor);
     });
     const s = { r, K };
@@ -363,9 +385,12 @@
     e.arriba = (titulo ? 9 : 3) * U;
     e.abajo = (firma ? 10.5 : 3.4) * U;
     fondoVivo(c, e);
+    const nada = e.hueco && e.hueco.nada, { r, K } = nada ? {} : acomoda(c, e, lineas);
+    // qué partes tapan las tarjetas cuando suena la línea n: así la luna o un carro salen donde se vean
+    base.ocupa = n => { if (nada) return []; if (!e.libre) return [{ x: W / 2, y: Al / 2, w: 64 * U, h: Al * 0.7 }]; const k = Math.max(0, lineas.findIndex(l => l.n === n)); return r.filter((a, j) => j <= k + 1 && a.fin > k); };
     detras(c);
-    if (e.hueco && e.hueco.nada) return;       // el campo es tan chico que solo cabe el video
-    const { r, K } = acomoda(c, e, lineas), pintaUna = (n, x, y, z, alfa) => {
+    if (nada) return;       // el campo es tan chico que solo cabe el video
+    const pintaUna = (n, x, y, z, alfa) => {
       const l = lineas[n], s = Math.max(0, t - l.t);
       if (alfa <= 0.01) return;
       const q = LT.entradas[p.entrada === 'varias' ? ENTRAN[Math.floor(azar(l.n + 11, 61) * ENTRAN.length)] : p.entrada], o = objetos[l.id];
@@ -378,6 +403,7 @@
       // con una entrada elegida, la tarjeta no hace además la suya
       o.pinta(c, entorno(e, l), l, { s: q && o.simple ? s + 5 : s, voz: Math.max(0.3, l.voz) });
       c.restore();
+      if (r[n].ic.length) { c.save(); c.globalAlpha = alfa; r[n].ic.forEach((ic, j) => { if (j && n < i) { c.globalAlpha = alfa * (1 - lim((t - lineas[n + 1].t) / 0.3)); if (c.globalAlpha < 0.02) return; } LT.pintaIcono(c, e, l.iconos[j], x + (ic.x - r[n].x), y + (ic.y - r[n].y), ic.d, s - j * 0.18, n === i, ic.g); }); c.restore(); }
     };
     if (e.libre) {
       for (let n = Math.max(0, i - K); n <= i; n++) {

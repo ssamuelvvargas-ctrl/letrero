@@ -6,9 +6,10 @@ La letra de tus canciones en ventanas, notas adhesivas, terminal, neón y más. 
 
 1. **Canción:** pega un link de YouTube, elige una canción o un video tuyo, o usa Spotify con cuenta regresiva.
 2. **Letra:** se busca sola en [LRCLIB](https://lrclib.net). También puedes pegarla o marcar los tiempos tocando.
-3. **Estilos, fuentes y efectos:** 39 estilos, 62 tipos de letra (o los tuyos) y 48 efectos. Uno, varios o todos, mezclados en la misma pantalla o por turnos.
-4. **Fondo:** un color, una imagen o un video, con la letra en el centro o en cualquier lugar.
-5. **Grabar:** video vertical, cuadrado u horizontal, desde el minuto que quieras.
+3. **Estilos, fuentes y efectos:** 39 estilos, 62 tipos de letra (o los tuyos) y 64 efectos. Uno, varios o todos, mezclados en la misma pantalla o por turnos.
+4. **Dibujos según la letra:** si una línea dice «amanecer», sale su emoji y un amanecer detrás; si dice «lluvia», llueve. Se pueden cambiar o quitar línea por línea.
+5. **Fondo:** un color, una imagen o un video, con la letra en el centro o en cualquier lugar.
+6. **Grabar:** video vertical, cuadrado u horizontal, desde el minuto que quieras.
 
 El video sale con sonido solo si usas tu propio archivo. Con YouTube, la letra sale alrededor del video, porque YouTube no permite poner nada encima de él.
 

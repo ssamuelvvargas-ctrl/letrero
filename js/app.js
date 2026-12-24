@@ -584,7 +584,7 @@
       t.value = l.texto;
       t.setAttribute('aria-label', 'Texto de la línea');
       t.onfocus = () => elige(k);
-      t.onchange = () => { l.texto = t.value.trim(); cambia(); if (!l.texto) pintaLetra(); };
+      t.onchange = () => { l.texto = t.value.trim(); cambia(); if (!l.texto) pintaLetra(); else { muestraDib(d, l); pintaSegun(); } };
       e.className = 'elige';
       e.title = 'Estilo de esta línea';
       s.setAttribute('aria-label', 'Estilo de la línea ' + l.texto);
@@ -593,12 +593,81 @@
       s.onchange = () => { l.estilo = s.value; muestraElige(e, l); cambia({ sinMinis: true }); };
       e.append(s);
       muestraElige(e, l);
-      li.append(ir, t, e);
+      const d = document.createElement('button');
+      d.type = 'button';
+      d.className = 'dib';
+      d.setAttribute('aria-expanded', 'false');
+      d.onclick = () => abreDibujos(li, d, l, k);
+      muestraDib(d, l);
+      li.append(ir, t, d, e);
       return li;
     }));
+    editor.de = null;
     marca(marcada);
+    pintaSegun();
     elige(p.lineas[elegida] && p.lineas[elegida].texto ? elegida : -1);
   };
+  /* ---------- El emoji y el fondo de cada línea ---------- */
+  const muestraDib = (d, l) => {
+    const q = LT.dibujosDe(l.texto, l.dib), tema = q && q.temas[0];
+    d.textContent = q ? q.iconos[0].x : l.dib === 'no' ? '–' : '+';
+    d.classList.toggle('vacio', !q);
+    d.classList.toggle('mio', !!l.dib);
+    d.setAttribute('aria-label', `Dibujo de «${l.texto}»: ` + (q ? (tema ? tema.nombre : q.iconos[0].x) + (l.dib ? ', elegido por ti' : ', automático') : l.dib ? 'nada' : 'ninguno'));
+  };
+  const editor = document.createElement('div');
+  editor.className = 'dibujos';
+  editor.innerHTML = '<div class="fila"><button class="b" type="button" data-v="">Automático</button><button class="b" type="button" data-v="no">Nada</button><input type="text" autocomplete="off" autocapitalize="off" maxlength="40" placeholder="Emoji o palabra" aria-label="Escribe un emoji o una palabra"></div><div class="paleta" role="group" aria-label="Dibujos"></div>';
+  LT.gruposTema.forEach(([, lista]) => lista.forEach(x => { const b = document.createElement('button'); b.type = 'button'; b.dataset.v = '#' + x.id; b.textContent = x.emojis[0]; b.title = x.nombre; b.setAttribute('aria-label', x.nombre); editor.lastChild.append(b); }));
+  const ponDib = v => {
+    const { l, d } = editor.de;
+    if (v) l.dib = v; else delete l.dib;
+    muestraDib(d, l);
+    marcaDib();
+    cambia({ sinMinis: true });
+    pintaSegun();
+    if (!musica.sonando && l.t != null) { saltar(l.t + p.desfase); ensaya(); }
+  };
+  const marcaDib = () => { const v = (editor.de && editor.de.l.dib) || ''; editor.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); };
+  editor.onclick = ev => { const b = ev.target.closest('button'); if (b) { editor.querySelector('input').value = ''; ponDib(b.dataset.v); } };
+  const escrito = editor.querySelector('input');
+  escrito.oninput = () => { if (LT.esEmoji(escrito.value)) ponDib(escrito.value.trim()); };
+  escrito.onchange = () => {
+    const v = escrito.value.trim();
+    if (!v || LT.esEmoji(v)) return;
+    const l = LT.temasDe(v);
+    if (!l.length) return aviso('No conozco esa palabra. Escribe un emoji de tu teclado o elige uno de la lista.', 6000);
+    ponDib('#' + l[l.length - 1].id);
+  };
+  escrito.onkeydown = ev => { if (ev.key === 'Enter') escrito.blur(); };
+  const abreDibujos = (li, d, l, k) => {
+    document.querySelectorAll('.dib[aria-expanded=true]').forEach(x => x.setAttribute('aria-expanded', 'false'));
+    if (editor.de && editor.de.l === l) { editor.remove(); editor.de = null; return; }
+    const caja = $('p-letra'), antes = d.getBoundingClientRect().top;
+    editor.de = { l, d };
+    d.setAttribute('aria-expanded', 'true');
+    escrito.value = l.dib && l.dib[0] !== '#' && l.dib !== 'no' ? l.dib : '';
+    li.append(editor);
+    caja.scrollTop += d.getBoundingClientRect().top - antes;       // si había otro abierto arriba, esta línea no se mueve del dedo
+    marcaDib();
+    const b = editor.querySelector('.paleta [aria-pressed=true]');
+    if (b) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 100;
+    elige(k);
+    if (!p.segun) { p.segun = 'todo'; cambia({ sinMinis: true }); pintaSegun(); }
+    if (!musica.sonando && l.t != null) { saltar(l.t + p.desfase); ensaya(); }
+  };
+  const pintaSegun = () => {
+    pulsa($('segun'), p.segun);
+    const con = p.lineas.filter(l => l.texto), lista = con.map(l => LT.dibujosDe(l.texto, l.dib)).filter(Boolean), n = $('nota-segun'), s = document.createElement('span');
+    n.textContent = !con.length ? 'Cuando pongas la letra, sale un dibujo si dice palabras como amanecer, lluvia, fuego o luna.' : !lista.length ? 'Esta letra no dice palabras que yo reconozca. Ponle los dibujos a mano.' : `Hay dibujo para ${lista.length} de ${con.length} líneas de tu letra.`;
+    s.className = 'emo';
+    s.textContent = [...new Set(lista.map(x => x.iconos[0].x))].slice(0, 16).join('');
+    if (lista.length) n.append(s);
+    $('ir-dibujos').hidden = !con.length;
+  };
+  $('segun').onclick = ev => { const v = ev.target.dataset.v; if (v == null) return; p.segun = v; pintaSegun(); cambia({ sinMinis: true }); ensaya(); };
+  $('ir-dibujos').onclick = () => { irA('letra'); $('lineas').scrollIntoView({ block: 'start' }); aviso('Toca el emoji de una línea para cambiarlo.'); };
+
   const muestraElige = (e, l) => {
     const viejo = e.querySelector('canvas,span');
     if (viejo) viejo.remove();
@@ -815,7 +884,7 @@
     con.forEach((l, j) => { if (l.t + p.desfase <= t + 0.05) k = j; });
     const lineas = (con.length ? con.slice(Math.max(0, k - 3), k + 1) : [{ texto: p.titulo || 'Tu canción' }]).map((l, j) => ({ texto: l.texto, t: j * 3 }));
     mini++;
-    paraMinis = { lineas, q: { ...p, lineas, desfase: 0, inicio: 0, efectos: [], entrada: '', tamano: Math.min(1.3, p.tamano * 1.12), cada: 1 } };
+    paraMinis = { lineas, q: { ...p, lineas, desfase: 0, inicio: 0, efectos: [], segun: '', entrada: '', tamano: Math.min(1.3, p.tamano * 1.12), cada: 1 } };
   };
   const pintaMini = id => {
     if (!paraMinis) preparaMinis();
@@ -943,7 +1012,7 @@
     $('ef-todos').disabled = p.efectos.length === LT.ordenEfectos.length;
     $('ef-ninguno').disabled = !p.efectos.length;
   };
-  // los 48 a la vez no dejan ver la letra: se van turnando
+  // todos a la vez no dejan ver la letra: se van turnando
   $('ef-todos').onclick = () => { p.efectos = LT.ordenEfectos.slice(); p.modoEfectos = 'turnos'; pintaEfectos(); cambia({ sinMinis: true }); aviso('Van todos por turnos, uno en cada línea.'); };
   $('ef-ninguno').onclick = () => { p.efectos = []; pintaEfectos(); cambia({ sinMinis: true }); };
   $('ef-modo').onclick = ev => { const v = ev.target.dataset.v; if (v) { p.modoEfectos = v; pintaEfectos(); cambia({ sinMinis: true }); } };
@@ -1207,6 +1276,7 @@
     pintaEfectos();
     pintaFondo();
     pintaLetra();
+    pintaSegun();
     resumen();
     notaSonido();
     irA(e && e.panel && $('p-' + e.panel) ? e.panel : 'estilos');

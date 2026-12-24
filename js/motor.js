@@ -12,7 +12,7 @@
     estilos: LT.estilosMezcla.slice(), cada: 4, unico: false, juntos: true,
     efectos: ['barras', 'polvo'], modoEfectos: 'juntos', fuerza: 1,
     pal: {}, letras: [], caso: '', entrada: '', tamano: 1, lugar: 'libre', fondo: 'estilo', color: 0,
-    verTitulo: true, firma: '',
+    verTitulo: true, firma: '', segun: 'todo',
     formato: '9:16', calidad: 720
   });
 
@@ -28,7 +28,7 @@
       const sig = con[k + 1], largo = l.texto.length;
       const tope = sig ? sig.t : Math.max(l.t + 4, fin && fin - l.t < 8 ? fin : 0), voz0 = Math.max(1.1, largo * 0.085 + 0.5);
       const hueco = tope - l.t, corte = hueco > Math.max(6, voz0 * 2.4) ? l.t + Math.max(5, voz0 * 1.8) : tope;
-      salida.push({ t: l.t, fin: corte, voz: Math.min((corte - l.t) * 0.9, voz0 * 1.25), texto: caso(l.texto.trim()), estilo: l.estilo || '', n: salida.length });
+      salida.push({ t: l.t, fin: corte, voz: Math.min((corte - l.t) * 0.9, voz0 * 1.25), texto: caso(l.texto.trim()), estilo: l.estilo || '', dib: l.dib || '', n: salida.length });
     });
     let r = salida.filter(l => l.fin > desde + 0.15);
     r.forEach(l => { if (l.t < desde) { l.voz = Math.max(0.5, l.voz - (desde - l.t)); l.t = desde; } });
@@ -55,7 +55,7 @@
       u.ultimo = k === r.length - 1;
     });
     r.forEach((l, k) => { l.orden = k; });
-    return { lineas: r, tramos };
+    return { lineas: r, tramos, escenas: LT.ponTemas(r, p.segun) };
   };
 
   /* La línea que suena en el segundo t (la última que ya empezó). */
@@ -82,6 +82,27 @@
     if (p.modoEfectos === 'turnos' && lista.length > 1) return [lista[Math.max(0, orden) % lista.length]];
     return lista;
   };
+
+  /* Los estilos con escena propia pintan fondo y letra de corrido: la escena de la línea se mete justo después
+     de lo primero que cubra todo el cuadro, para que quede detrás de lo que se está cantando. */
+  const trasFondo = (c, W, H, escena, dibuja) => {
+    if (!escena) return dibuja();
+    const M = CanvasRenderingContext2D.prototype, cubre = (x, y, w, h) => x <= 1 && y <= 1 && x + w >= W - 1 && y + h >= H - 1;
+    let dentro = false, van = 0;
+    const ya = () => { dentro = true; van++; c.save(); escena(); c.restore(); dentro = false; };
+    // hay estilos que ponen dos capas completas: la escena va después de cada una
+    c.drawImage = function (...a) { M.drawImage.apply(this, a); if (!dentro && a.length === 5 && cubre(...a.slice(1))) ya(); };
+    c.fillRect = function (...a) { M.fillRect.apply(this, a); if (!dentro && !van && cubre(...a)) ya(); };
+    try { dibuja(); } finally { delete c.drawImage; delete c.fillRect; }
+  };
+  /* En esos estilos no se sabe dónde queda libre: el emoji sale en una esquina, distinta en cada línea. */
+  const iconosSueltos = (c, e, l, t) => l.iconos.forEach((ic, j) => {
+    const d = (j ? 11.5 : 16.5) * U, q = (l.n + 1 + j * 2) % 4, s = t - l.t, fin = lim((l.fin - t) / 0.25);
+    c.save();
+    c.globalAlpha = fin;
+    LT.pintaIcono(c, e, ic, q % 2 ? d * 0.62 : e.W - d * 0.62, q < 2 ? d * 0.7 + 5 * U : e.H - d * 0.7 - 7 * U, d, s, true, q % 2 ? -0.14 : 0.14);
+    c.restore();
+  });
 
   /* Dibuja un cuadro. `listo` viene de LT.preparar y `cv` es el lienzo de `c`. */
   LT.cuadro = (c, cv, o) => {
@@ -121,16 +142,18 @@
       c.translate(-W / 2, -H / 2);
     }
     // estilo, con empujón cuando cambia de uno a otro
+    const escena = tt => { if (listo.escenas.length) LT.pintaEscenas(c, base, listo.escenas, tt, z, cv); };
     const pinta = (tr, tt) => {
       c.save();
       c.beginPath();
       c.rect(-4 * U, -4 * U, W + 8 * U, H + 8 * U);
       c.clip();
-      if (LT.estilos[tr.id].suelto) LT.pintaMezcla(c, base, tr.lineas, Math.max(0, buscar(tr.lineas, tt)), tt, () => {}, p.fondo === 'estilo' ? tr.id : '');
-      else LT.estilos[tr.id].dibuja(c, entornoTramo(c, base, tr, tt));
+      if (LT.estilos[tr.id].suelto) LT.pintaMezcla(c, base, tr.lineas, Math.max(0, buscar(tr.lineas, tt)), tt, () => escena(tt), p.fondo === 'estilo' ? tr.id : '');
+      else { trasFondo(c, W, H, tr === tramo && tr.id !== 'gigante' ? () => { escena(tt); if (tr.id === 'led') { c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(0, 0, W, H); } } : null, () => LT.estilos[tr.id].dibuja(c, entornoTramo(c, base, tr, tt))); }
       c.restore();
     };
     const cambio = t - tramo.t, D = 0.36, detras = g => {
+      if (junta) escena(t);
       for (const id of usa) if (LT.efectos[id].clase === 'detras') { g.save(); LT.efectos[id].dibuja(g, { ...base, t }, z, cv); g.restore(); }
     };
     if (junta) LT.pintaMezcla(c, base, lineas, ahora, t, detras);
@@ -139,7 +162,7 @@
       c.save(); c.translate(-dx * q, -dy * q); pinta(tramos[k - 1], tramo.t - 0.02); c.restore();
       c.save(); c.translate(dx * (1 - q), dy * (1 - q)); pinta(tramo, t); c.restore();
     } else pinta(tramo, t);
-    if (!junta) { detras(c); if (p.firma && !mini && !LT.estilos[tramo.id].suelto) LT.pintaTextos(c, base, '', p.firma, { ventana: 11.5, chat: 13.5, led: 18 }[tramo.id]); }
+    if (!junta) { if (!LT.estilos[tramo.id].suelto && lineas[ahora].iconos) iconosSueltos(c, { ...base, t }, lineas[ahora], t); detras(c); if (p.firma && !mini && !LT.estilos[tramo.id].suelto) LT.pintaTextos(c, base, '', p.firma, { ventana: 11.5, chat: 13.5, led: 18 }[tramo.id]); }
     c.restore();
     // encima y final
     for (const clase of ['encima', 'final']) for (const id of usa) {
