@@ -377,17 +377,23 @@
     return lista.sort((a, b) => (!!b.syncedLyrics - !!a.syncedLyrics) || suya(b) - suya(a) || lejos(a) - lejos(b)).slice(0, 10)
       .map(x => ({ titulo: x.trackName || x.name || '', artista: x.artistName || '', disco: x.albumName || '', dura: x.duration || 0, conTiempo: !!x.syncedLyrics, suya: suya(x), letra: x.syncedLyrics || x.plainLyrics }));
   };
-  LT.buscarCaratula = async (titulo, artista) => {
-    const l = s => plano(s).replace(/\\/g, ' ').trim(), uno = LT.primerArtista(artista), q = `recording:"${l(titulo)}"` + (uno ? ` AND artist:"${l(uno)}"` : '');
-    let r;
-    for (let k = 0; k < 4; k++) {          // a veces está ocupado y pide esperar
-      r = await fetch('https://musicbrainz.org/ws/2/recording?' + new URLSearchParams({ query: q, fmt: 'json', limit: '8' }));
-      if (r.status !== 503) break;
-      await new Promise(z => setTimeout(z, 1300));
-    }
-    if (!r.ok) throw new Error('El archivo de carátulas no respondió. Intenta de nuevo o elige una imagen tuya.');
-    const grupos = [];
-    for (const x of (await r.json()).recordings || []) for (const d of x.releases || []) { const g = d['release-group'] && d['release-group'].id; if (g && !grupos.includes(g)) grupos.push(g); }
+  /* MusicBrainz contesta «ocupado» muchas veces: se insiste cada vez más espaciado.
+     `sigue` corta la búsqueda si la persona ya cambió de canción. */
+  const ESPERAS = [1300, 1800, 2600, 4000, 6000, 9000, 13000];
+  LT.buscarCaratula = async (titulo, artista, sigue = () => true) => {
+    const l = s => plano(s).replace(/\\/g, ' ').trim(), uno = LT.primerArtista(artista), corto = titulo.replace(/\s*[([].*$/, '') || titulo;
+    const pide = async (que, consulta) => {
+      for (let k = 0; ; k++) {
+        const r = await fetch(`https://musicbrainz.org/ws/2/${que}?` + new URLSearchParams({ query: consulta, fmt: 'json', limit: '8' }));
+        if (r.ok) return r.json();
+        if (r.status !== 503 || k >= ESPERAS.length) throw new Error('El archivo de carátulas está ocupado. Intenta en un minuto o elige una imagen tuya.');
+        await new Promise(z => setTimeout(z, ESPERAS[k]));
+        if (!sigue()) throw new Error('');
+      }
+    };
+    const de = uno ? ` AND artist:"${l(uno)}"` : '', grupos = [], suma = g => { if (g && !grupos.includes(g)) grupos.push(g); };
+    for (const x of (await pide('recording', `recording:"${l(corto)}"${de}`)).recordings || []) for (const d of x.releases || []) suma(d['release-group'] && d['release-group'].id);
+    if (!grupos.length) for (const x of (await pide('release-group', `releasegroup:"${l(corto)}"${de}`))['release-groups'] || []) suma(x.id);
     for (const g of grupos.slice(0, 6)) {
       try { const i = await fetch('https://coverartarchive.org/release-group/' + g + '/front-500'); if (i.ok) return await i.blob(); } catch { /* sigue con la próxima */ }
     }

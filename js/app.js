@@ -266,7 +266,7 @@
       }
     } catch (e) { if (mia === vuelta) { irA('letra'); aviso(red(e)); } }
   };
-  const caratulaSola = async mia => { try { const b = await LT.buscarCaratula(p.titulo, p.artista); if (mia === vuelta && !foto && !videoActual()) await ponFoto(b, true); } catch { /* sin carátula: queda el fondo del estilo */ } };
+  const caratulaSola = async mia => { try { const b = await LT.buscarCaratula(p.titulo, p.artista, () => mia === vuelta && !foto && !videoActual()); if (mia === vuelta && !foto && !videoActual()) await ponFoto(b, true); } catch { /* sin carátula: queda el fondo del estilo */ } };
   const red = e => (e instanceof TypeError ? 'No hay conexión con el buscador. Revisa tu internet.' : e.message);
 
   const ponFuente = v => {
@@ -330,7 +330,7 @@
       await cancionNueva(await m.datos());
       if (musica !== m) return;
       if (d.t && otro) ponInicio(d.t);
-    }
+    } else if (!foto && p.fondo === 'estilo') caratulaSola(vuelta);   // la vez pasada no se alcanzó a encontrar
     // en el celular, el video y la letra pasan a ocupar toda la pantalla
     if (musica === m && matchMedia('(max-width:699px)').matches && p.lineas.some(l => l.t != null)) enGrande(true);
   };
@@ -427,7 +427,7 @@
   $('f-foto').onchange = ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name) ? ponVideo(f) : ponFoto(f); };
   $('buscar-caratula').onclick = async () => {
     if (!p.titulo || esMuestra) return aviso('Primero escribe el título y el artista en Canción.');
-    aviso('Buscando la carátula…', 20000);
+    aviso('Buscando la carátula…', 45000);
     try { await ponFoto(await LT.buscarCaratula(p.titulo, p.artista)); aviso('Listo, la carátula quedó de fondo.'); } catch (e) { aviso(red(e), 6000); }
   };
 
