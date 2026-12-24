@@ -23,11 +23,26 @@
   };
 
   /* ---------- Guardar lo que la persona va armando ---------- */
-  const estado = () => ({ v: 2, p, fuente, esMuestra, nombreAudio, activo, panel, yt: $('yt-link').value, sp: $('sp-link').value, spDura: $('sp-dura').value, total: totalCancion(), pos: musica ? musica.tiempo : 0 });
+  const estado = () => ({ v: 3, p, fuente, esMuestra, nombreAudio, activo, panel, yt: $('yt-link').value, sp: $('sp-link').value, spDura: $('sp-dura').value, total: totalCancion(), pos: musica ? musica.tiempo : 0 });
   let relojGuardar;
-  const guarda = () => {
+  const guardaYa = () => {
     clearTimeout(relojGuardar);
-    relojGuardar = setTimeout(() => { try { localStorage.setItem('letrero:1', JSON.stringify(estado())); } catch { /* sin espacio o sin permiso */ } }, 400);
+    relojGuardar = 0;
+    try { localStorage.setItem('letrero:1', JSON.stringify(estado())); } catch { /* sin espacio o sin permiso */ }
+    recuerdaVideo();
+  };
+  const guarda = () => { clearTimeout(relojGuardar); relojGuardar = setTimeout(guardaYa, 400); };
+  // el celular cierra las pestañas sin avisar: lo pendiente se guarda al salir
+  document.addEventListener('visibilitychange', () => { if (document.hidden && relojGuardar) guardaYa(); });
+  addEventListener('pagehide', () => { if (relojGuardar) guardaYa(); });
+  /* La letra ya cuadrada de cada video de YouTube, para no volver a hacerlo. */
+  const videosGuardados = () => { try { return JSON.parse(localStorage.getItem('letrero:videos')) || {}; } catch { return {}; } };
+  const recuerdaVideo = () => {
+    if (!conYt() || esMuestra || !musica.id || p.ytMismo !== musica.id || !p.lineas.some(l => l.t != null)) return;
+    const v = videosGuardados(), ids = Object.keys(v).sort((a, b) => v[a].cuando - v[b].cuando);
+    v[musica.id] = { titulo: p.titulo, artista: p.artista, lineas: p.lineas, desfase: p.desfase, cuando: Date.now() };
+    while (ids.length > 30) delete v[ids.shift()];
+    try { localStorage.setItem('letrero:videos', JSON.stringify(v)); } catch { /* sin espacio */ }
   };
   const guardaFoto = () => { try { fotoDatos ? localStorage.setItem('letrero:foto', fotoDatos) : localStorage.removeItem('letrero:foto'); } catch { /* sin espacio */ } };
 
@@ -40,6 +55,7 @@
     sucio = true;
     if (!o.sinMarcas) marcas();
     if (!o.sinMinis) minisPendientes = true;
+    LT.pideFuentes(LT.fuentesDe(p)).then(nueva => { if (nueva) llegoFuente(); });
     guarda();
   };
   const preparado = desde => preparados[desde] || (preparados[desde] = LT.preparar(p, desde, totalCancion()));
@@ -47,12 +63,15 @@
   /* Con YouTube la escena llena todo el campo y el video va dentro, en un hueco donde no se dibuja nada. */
   const conYt = () => fuente === 'youtube' && musica instanceof LT.YouTube;
   let vista = LT.formatos['9:16'], ytAlto = false;
-  const pinta = t => {
+  /* En pausa, al tocar un efecto o una entrada se ve dos segundos en acción. */
+  let ensayo = 0;
+  const ensaya = () => { if (!quieto.matches) ensayo = performance.now(); };
+  const pinta = (t, ens) => {
     const f = vista, m = grabando ? grabando.m : musica, desde = t >= p.inicio - 0.03 ? p.inicio : 0, quieta = !grabando && !(musica && musica.sonando);
     if (quieta) {
       // en pausa se muestra la línea ya completa, no a medio entrar
       const l = preparado(desde).lineas, k = Math.max(0, LT.buscar(l, Math.max(t, desde))), x = l[k];
-      t = Math.max(t, x.t + Math.min(1.1, (x.fin - x.t) * 0.6));
+      t = ens == null ? Math.max(t, x.t + Math.min(1.1, (x.fin - x.t) * 0.6)) : Math.min(x.t + ens, x.fin - 0.02);
     }
     LT.cuadro(c, lienzo, { ...f, S: lienzo.width / f.W, t: Math.max(t, desde), p, listo: preparado(desde), foto, fotoId: 'f' + fotoId, video: videoActual(), junta: !!f.hueco, version, total: totalCancion(), nivel: m ? m.nivel() : 0, espectro: m && m.espectro ? m.espectro() : null });
   };
@@ -328,7 +347,23 @@
     $('aviso').hidden = true;
     ajustar();
     const otro = p.ytMismo !== d.id;
-    if (otro || !p.lineas.length) {
+    const sabida = videosGuardados()[d.id];
+    if (otro && sabida) {
+      p.ytMismo = d.id;
+      esMuestra = letraSuelta = false;
+      Object.assign(p, { titulo: sabida.titulo, artista: sabida.artista, lineas: sabida.lineas, desfase: sabida.desfase, inicio: 0 });
+      $('titulo').value = p.titulo;
+      $('artista').value = p.artista;
+      $('q-letra').value = [p.titulo, p.artista].filter(Boolean).join(' ');
+      $('resultados').replaceChildren();
+      marcada = elegida = -1;
+      quitaFoto();
+      ponInicio(d.t || 0);
+      cambia();
+      pintaLetra();
+      caratulaSola(vuelta);
+      aviso('Puse la letra como la habías dejado para este video.', 5000);
+    } else if (otro || !p.lineas.length) {
       p.ytMismo = d.id;
       await cancionNueva(await m.datos());
       if (musica !== m) return;
@@ -412,7 +447,9 @@
     pulsa($('tonos'), p.color);
     $('tonos').hidden = v !== 'color';
     $('zona-foto').hidden = v !== 'foto';
-    $('zona-titulo').hidden = v === 'estilo' && !conYt() && !p.estilos.every(x => LT.estilos[x].suelto);
+    const sueltas = v !== 'estilo' || conYt() || p.estilos.every(x => LT.estilos[x].suelto);
+    $('zona-titulo').hidden = !sueltas;
+    $('zona-entrada').hidden = $('ir-entrada').hidden = !sueltas;       // los que tienen escena propia ya traen su entrada
     const m = $('foto-mini'), im = videoActual() || foto, w = im && (im.videoWidth || im.width), h = im && (im.videoHeight || im.height);
     m.hidden = !im;
     if (im) { const g = m.getContext('2d'), r = Math.max(144 / w, 144 / h); g.drawImage(im, (144 - w * r) / 2, (144 - h * r) / 2, w * r, h * r); }
@@ -508,7 +545,6 @@
   $('usar-letra').onclick = () => usaTexto($('t-letra-texto').value);
   $('f-letra').onchange = async ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) usaTexto(await f.text()); };
 
-  const opcionesEstilo = () => [['', 'El que le toque'], ...LT.ordenEstilos.map(id => [id, LT.estilos[id].nombre])];
   const pintaLetra = () => {
     const hay = p.lineas.some(l => l.texto), sin = hay && !p.lineas.some(l => l.t != null);
     $('sin-tiempos').hidden = !sin;
@@ -539,7 +575,8 @@
       e.className = 'elige';
       e.title = 'Estilo de esta línea';
       s.setAttribute('aria-label', 'Estilo de la línea ' + l.texto);
-      opcionesEstilo().forEach(([v, n]) => s.add(new Option(n, v, false, (l.estilo || '') === v)));
+      s.add(new Option('El que le toque', '', false, !l.estilo));
+      for (const [grupo, ids] of LT.gruposEstilo) { const g = document.createElement('optgroup'); g.label = grupo; ids.forEach(id => g.append(new Option(LT.estilos[id].nombre, id, false, l.estilo === id))); s.append(g); }
       s.onchange = () => { l.estilo = s.value; muestraElige(e, l); cambia({ sinMinis: true }); };
       e.append(s);
       muestraElige(e, l);
@@ -554,7 +591,7 @@
     if (viejo) viejo.remove();
     const m = l.estilo && minis[l.estilo];
     let v;
-    if (m) { v = LT.lienzo(80, 88); const o = m.cv, r = Math.max(80 / o.width, 88 / o.height); v.getContext('2d').drawImage(o, (80 - o.width * r) / 2, (88 - o.height * r) / 2, o.width * r, o.height * r); }
+    if (m) { if (pendientes.has(l.estilo) || !paraMinis) pintaMini(l.estilo); v = LT.lienzo(80, 88); const o = m.cv, r = Math.max(80 / o.width, 88 / o.height); v.getContext('2d').drawImage(o, (80 - o.width * r) / 2, (88 - o.height * r) / 2, o.width * r, o.height * r); }
     else { v = document.createElement('span'); v.textContent = '…'; v.setAttribute('aria-hidden', 'true'); }
     e.prepend(v);
   };
@@ -663,53 +700,83 @@
 
   /* ---------- Estilos ---------- */
   const pulsa = (grupo, v) => grupo.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v) === String(v)));
-  const minis = {};
-  let minisPendientes = true;
-  const modoEstilos = () => (p.unico ? 'uno' : p.estilos.length === LT.ordenEstilos.length ? 'todos' : 'varios');
-  LT.ordenEstilos.forEach(id => {
-    const b = document.createElement('button'), cv = LT.lienzo(232, 232), n = document.createElement('span');
+  /* Solo se dibuja lo que está a la vista: son muchas muestras para un celular. */
+  const aLaVista = new Set(), ojo = new IntersectionObserver(l => l.forEach(x => {
+    if (!x.isIntersecting) return aLaVista.delete(x.target);
+    aLaVista.add(x.target);
+    if (x.target.alVerse) x.target.alVerse();
+  }), { rootMargin: '140px' });
+  const titulillo = (caja, texto) => { const h = document.createElement('span'); h.className = 'titulillo'; h.textContent = texto; caja.append(h); };
+  const muestra = (caja, nombre, lado, alTocar) => {
+    const b = document.createElement('button'), cv = LT.lienzo(lado, lado), n = document.createElement('span');
     b.type = 'button';
     b.className = 'mini';
-    n.textContent = LT.estilos[id].nombre;
+    n.textContent = nombre;
     b.append(cv, n);
-    b.onclick = () => {
+    b.onclick = alTocar;
+    caja.append(b);
+    ojo.observe(b);
+    return { b, cv };
+  };
+  /* Número de turno sobre lo elegido. */
+  const numera = (b, k, varios) => { let n = b.querySelector('b'); if (k >= 0 && varios) { if (!n) { n = document.createElement('b'); b.append(n); } n.textContent = k + 1; } else if (n) n.remove(); };
+
+  const minis = {}, pendientes = new Set();
+  let minisPendientes = true;
+  const modoEstilos = () => (p.unico ? 'uno' : p.estilos.length === LT.ordenEstilos.length ? 'todos' : 'varios');
+  for (const [grupo, ids] of LT.gruposEstilo) {
+    titulillo($('rejilla-estilos'), grupo);
+    for (const id of ids) minis[id] = muestra($('rejilla-estilos'), LT.estilos[id].nombre, 232, () => {
       activo = id;
       if (p.unico) p.estilos = [id];
       else if (modoEstilos() !== 'todos') { if (p.estilos.includes(id)) { if (p.estilos.length > 1) p.estilos = p.estilos.filter(x => x !== id); } else p.estilos = [...p.estilos, id]; }
       pintaEstilos();
-      cambia();
-    };
-    minis[id] = { b, cv };
-    $('rejilla-estilos').append(b);
-  });
+      cambia({ sinMinis: true });
+    });
+  }
   const pintaEstilos = () => {
-    const modo = modoEstilos();
-    pulsa($('modo-estilos'), modo);
+    pulsa($('modo-estilos'), modoEstilos());
     $('juntos').hidden = p.estilos.length < 2;
     pulsa($('juntos'), p.juntos ? 'si' : 'no');
     $('cada').hidden = p.estilos.length < 2 || p.juntos;
     pulsa($('cada'), p.cada);
-    LT.ordenEstilos.forEach(id => {
-      const { b } = minis[id], k = p.estilos.indexOf(id);
-      b.setAttribute('aria-pressed', k >= 0);
-      let n = b.querySelector('b');
-      if (k >= 0 && p.estilos.length > 1) { if (!n) { n = document.createElement('b'); b.append(n); } n.textContent = k + 1; } else if (n) n.remove();
-    });
+    LT.ordenEstilos.forEach(id => { const k = p.estilos.indexOf(id); minis[id].b.setAttribute('aria-pressed', k >= 0); numera(minis[id].b, k, p.estilos.length > 1); });
     if (!p.estilos.includes(activo)) activo = p.estilos[p.estilos.length - 1];
-    $('rotulo-colores').textContent = 'Colores de ' + LT.estilos[activo].nombre.charAt(0).toLowerCase() + LT.estilos[activo].nombre.slice(1);
-    $('colores').replaceChildren(...LT.estilos[activo].paletas.map((q, k) => {
-      const b = document.createElement('button'), i = document.createElement('i'), a = tonos(q);
-      b.type = 'button';
-      i.style.background = `linear-gradient(135deg,${a[0]} 50%,${a[1]} 50%)`;
-      b.append(i, q.nombre);
-      b.setAttribute('aria-pressed', (p.pal[activo] || 0) === k);
-      b.onclick = () => { p.pal[activo] = k; pintaEstilos(); cambia(); };
-      return b;
-    }));
+    pintaColores();
     pulsa($('lugar'), p.lugar);
-    pulsa($('tipos'), p.letra);
-    $('tamano').value = p.tamano;
     pintaFondo();
+  };
+  let coloresDe = '';
+  const pintaColores = () => {
+    const id = activo, nombre = LT.estilos[id].nombre;
+    if (coloresDe !== id) {
+      coloresDe = id;
+      $('rotulo-colores').textContent = 'Colores de ' + nombre.charAt(0).toLowerCase() + nombre.slice(1);
+      $('colores').replaceChildren(...LT.estilos[id].paletas.map((q, k) => {
+        const b = document.createElement('button'), i = document.createElement('i'), a = LT.dosColores[id] ? LT.dosColores[id](q) : tonos(q);
+        b.type = 'button';
+        b.dataset.v = k;
+        i.style.background = `linear-gradient(135deg,${a[0]} 50%,${a[1]} 50%)`;
+        b.append(i, q.nombre);
+        b.onclick = () => { p.pal[id] = k; pintaColores(); cambia({ sinMinis: true }); pendientes.add(id); };
+        return b;
+      }));
+    }
+    pulsa($('colores'), p.pal[id] || 0);
+    ponColores();
+  };
+  /* Los colores salen justo debajo de la fila del estilo que se tocó, sin que la fila se mueva del dedo. */
+  const ponColores = () => {
+    const z = $('zona-colores'), b = minis[activo].b, caja = $('p-estilos');
+    if (caja.hidden || !b.offsetParent) return;
+    const antes = b.getBoundingClientRect().top;
+    z.hidden = true;
+    let ult = b;
+    for (let s = b.nextElementSibling; s; s = s.nextElementSibling) { if (s === z) continue; if (!s.classList.contains('mini') || Math.abs(s.offsetTop - b.offsetTop) > 4) break; ult = s; }
+    if (ult.nextElementSibling !== z) ult.after(z);
+    z.hidden = false;
+    const d = b.getBoundingClientRect().top - antes;
+    if (Math.abs(d) > 1) caja.scrollTop += d;
   };
   const tonos = q => [q.cielo && Array.isArray(q.cielo) ? q.barra[0] : q.pared || q.mesa && (Array.isArray(q.mesa) ? q.fondo : q.mesa) || q.tablero || q.telon && q.telon[1] || q.pares && q.pares[0][0] || q.cielo || q.fondo || q.borde || q.tinta,
     q.cuerpo || q.notas && q.notas[0] || q.usuario || q.mio || q.formas && q.formas[2] || q.papel || q.papeles && q.papeles[2][0] || q.canta || q.tubos && q.tubos[0] || q.luces && q.luces[0] || q.pares && q.pares[1][0]];
@@ -723,79 +790,179 @@
     pintaEstilos();
     cambia({ sinMinis: true });
   };
-  $('juntos').onclick = ev => { const v = ev.target.dataset.v; if (v) { p.juntos = v === 'si'; pintaEstilos(); cambia(); } };
+  $('juntos').onclick = ev => { const v = ev.target.dataset.v; if (v) { p.juntos = v === 'si'; pintaEstilos(); cambia({ sinMinis: true }); } };
   $('cada').onclick = ev => { const v = +ev.target.dataset.v; if (v) { p.cada = v; pintaEstilos(); cambia({ sinMinis: true }); } };
-  LT.letras.forEach(x => {
-    const b = document.createElement('button'), s = document.createElement('span');
-    b.type = 'button';
-    b.dataset.v = x.id;
-    s.textContent = x.id ? 'Canción' : 'Variada';
-    if (x.id) { s.style.fontFamily = LT.F[x.id]; s.style.fontWeight = x.peso; }
-    b.append(s, x.nombre);
-    b.onclick = () => { p.letra = x.id; pintaEstilos(); cambia(); };
-    $('tipos').append(b);
-  });
   $('lugar').onclick = ev => { const v = ev.target.dataset.v; if (v) { p.lugar = v; pintaEstilos(); cambia(); } };
-  $('tamano').oninput = ev => { p.tamano = +ev.target.value; cambia(); };
 
   /* Muestras: cada estilo dibujado con la línea que está sonando */
-  let mini = 0;
-  const pintaMinis = () => {
-    const f = LT.formatos['1:1'], t = musica ? musica.tiempo : 0, con = p.lineas.filter(l => l.t != null && l.texto);
+  let mini = 0, paraMinis = null;
+  const preparaMinis = () => {
+    const t = musica ? musica.tiempo : 0, con = p.lineas.filter(l => l.t != null && l.texto);
     let k = 0;
     con.forEach((l, j) => { if (l.t + p.desfase <= t + 0.05) k = j; });
     const lineas = (con.length ? con.slice(Math.max(0, k - 3), k + 1) : [{ texto: p.titulo || 'Tu canción' }]).map((l, j) => ({ texto: l.texto, t: j * 3 }));
-    const q = { ...p, lineas, desfase: 0, inicio: 0, efectos: [], tamano: Math.min(1.3, p.tamano * 1.12), cada: 1 };
     mini++;
-    LT.ordenEstilos.forEach(id => {
-      const { cv } = minis[id], z = { ...q, estilos: [id] }, S = cv.width / f.W;
-      LT.cuadro(cv.getContext('2d'), cv, { ...f, S, t: lineas.length * 3 - 0.75, p: z, listo: LT.preparar(z, 0, lineas.length * 3 + 1), foto, fotoId: 'f' + fotoId, video: videoActual(), version: 'm' + mini, total: 60, mini: true });
-    });
+    paraMinis = { lineas, q: { ...p, lineas, desfase: 0, inicio: 0, efectos: [], entrada: '', tamano: Math.min(1.3, p.tamano * 1.12), cada: 1 } };
+  };
+  const pintaMini = id => {
+    if (!paraMinis) preparaMinis();
+    const { cv } = minis[id], f = LT.formatos['1:1'], { lineas, q } = paraMinis, z = { ...q, pal: p.pal, estilos: [id] };
+    pendientes.delete(id);
+    LT.cuadro(cv.getContext('2d'), cv, { ...f, S: cv.width / f.W, t: lineas.length * 3 - 0.75, p: z, listo: LT.preparar(z, 0, lineas.length * 3 + 1), foto, fotoId: 'f' + fotoId, video: videoActual(), version: 'm' + mini + '|' + (p.pal[id] || 0), total: 60, mini: true });
+    // si le falta un tipo de letra, se vuelve a dibujar cuando llegue
+    LT.pideFuentes(LT.estilos[id].fuentes || []).then(nueva => { if (nueva) llegoFuente(); });
+  };
+  /* Unas pocas por cuadro, para que tocar un botón nunca se sienta trabado. */
+  const avanzaMinis = () => {
+    if (minisPendientes) { minisPendientes = false; preparaMinis(); LT.ordenEstilos.forEach(id => pendientes.add(id)); }
+    if (!pendientes.size) return;
+    const hasta = performance.now() + 9;
+    for (const id of LT.ordenEstilos) { if (!pendientes.has(id) || !aLaVista.has(minis[id].b)) continue; pintaMini(id); if (performance.now() > hasta) break; }
   };
 
-  /* ---------- Efectos ---------- */
-  const minisEf = {};
-  LT.ordenEfectos.forEach(id => {
-    const b = document.createElement('button'), cv = LT.lienzo(200, 200), n = document.createElement('span');
+  /* Una combinación al azar, para descubrir lo que hay. Lo de la persona queda guardado. */
+  let antesDeSorpresa = null;
+  const COSAS = ['estilos', 'unico', 'juntos', 'pal', 'letras', 'caso', 'efectos', 'modoEfectos', 'entrada', 'color', 'fondo'];
+  const refresca = () => { activo = p.estilos[0]; pintaEstilos(); pintaFuentes(); pintaEfectos(); cambia(); };
+  $('sorpresa').onclick = () => {
+    const uno = l => l[Math.floor(Math.random() * l.length)], baraja = l => l.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]), suerte = x => Math.random() < x;
+    if (!antesDeSorpresa) antesDeSorpresa = JSON.parse(JSON.stringify(Object.fromEntries(COSAS.map(k => [k, p[k]]))));
+    const grupos = Object.fromEntries(LT.gruposEfecto);
+    p.estilos = baraja([...new Set([...LT.gruposEstilo.map(x => uno(x[1])), ...baraja(LT.ordenEstilos).slice(0, 3)])]);
+    p.pal = Object.fromEntries(LT.ordenEstilos.map(id => [id, Math.floor(Math.random() * LT.estilos[id].paletas.length)]));
+    p.letras = suerte(0.55) ? [] : baraja(LT.letras.map(x => x.id)).slice(0, 4);
+    p.efectos = [uno(grupos['Con la música']), uno(grupos['Cae y flota']), ...(suerte(0.45) ? [uno(grupos.Luces)] : []), ...(suerte(0.35) ? [uno(grupos['Cámara y pantalla'])] : [])];
+    Object.assign(p, { unico: false, juntos: true, modoEfectos: 'juntos', caso: '', entrada: suerte(0.5) ? '' : uno([...Object.keys(LT.entradas), 'varias']), color: Math.floor(Math.random() * LT.colores.length) });
+    $('volver-mio').hidden = false;
+    refresca();
+    ensaya();
+  };
+  $('volver-mio').onclick = () => { if (antesDeSorpresa) Object.assign(p, antesDeSorpresa); antesDeSorpresa = null; $('volver-mio').hidden = true; refresca(); };
+
+  /* ---------- Fuentes ---------- */
+  const llegoFuente = () => { LT.olvidar(); LT.olvidarAcomodos(); LT.olvidarMezcla(); cambia(); };
+  const chips = {}, regla = LT.lienzo(1, 1).getContext('2d');
+  /* El título de la canción, en corto, para ver cómo se vería con cada tipo. */
+  const ejemplo = () => { let r = ''; for (const w of (p.titulo || 'Tu canción').replace(/\s*[([].*$/, '').split(/\s+/)) { if (r && (r + ' ' + w).length > 19) break; r = r ? r + ' ' + w : w; } r = r.replace(/\s+[^\s?!]{1,2}$/, '').slice(0, 20); if (r === r.toUpperCase()) r = r.toLowerCase().replace(/\p{L}/u, x => x.toUpperCase()); return r || 'Tu canción'; };
+  const ponChip = x => {
+    const b = document.createElement('button'), s = document.createElement('span'), n = document.createElement('small');
     b.type = 'button';
-    b.className = 'mini';
-    n.textContent = LT.efectos[id].nombre;
-    b.append(cv, n);
-    b.onclick = () => { p.efectos = p.efectos.includes(id) ? p.efectos.filter(x => x !== id) : [...p.efectos, id]; pintaEfectos(); cambia({ sinMinis: true }); };
-    minisEf[id] = { b, cv };
-    $('rejilla-efectos').append(b);
+    n.textContent = x.nombre;
+    b.append(s, n);
+    const chip = chips[x.id] = { b, s, lista: false, cabe: () => {
+      const an = b.clientWidth - 24;
+      if (an < 40) return;
+      regla.font = LT.tipo(25, x.id, x.peso);
+      const w = regla.measureText(ejemplo()).width;
+      s.style.font = LT.tipo(Math.max(13, Math.min(25, 25 * an / (w * 1.04))), x.id, x.peso);
+      s.style.lineHeight = '34px';
+    } };
+    // cada tipo se baja cuando su muestra aparece en pantalla
+    b.alVerse = () => { b.alVerse = null; s.style.opacity = 0; LT.pideFuentes([x.id]).then(() => { chip.lista = true; chip.cabe(); s.style.opacity = ''; }); };
+    b.onclick = () => { p.letras = p.letras.includes(x.id) ? p.letras.filter(y => y !== x.id) : [...p.letras, x.id]; modoMias = true; pintaFuentes(); cambia(); };
+    if (x.grupo === 'propia') {
+      const d = document.createElement('div'), q = document.createElement('button');
+      d.className = 'propia';
+      q.type = 'button';
+      q.className = 'quita';
+      q.textContent = '×';
+      q.setAttribute('aria-label', 'Quitar la fuente ' + x.nombre);
+      q.onclick = () => { LT.quitaLetra(x.id); delete chips[x.id]; ojo.unobserve(b); d.remove(); p.letras = p.letras.filter(y => y !== x.id); baul(o => o.delete(x.id)).catch(() => {}); pintaFuentes(); cambia(); };
+      d.append(b, q);
+      $('fuentes').append(d);
+    } else $('fuentes').append(b);
+    ojo.observe(b);
+  };
+  for (const [grupo, nombre] of LT.gruposLetra) {
+    titulillo($('fuentes'), nombre);
+    if (grupo === 'propia') $('fuentes').append($('suma-fuente'));
+    LT.letras.filter(l => l.grupo === grupo).forEach(ponChip);
+  }
+  /* Las fuentes que trae la persona quedan guardadas solo en este navegador. */
+  const baul = hacer => new Promise((si, no) => {
+    const r = indexedDB.open('letrero', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('fuentes', { keyPath: 'id' });
+    r.onerror = r.onblocked = () => no(r.error);
+    r.onsuccess = () => { const db = r.result, q = hacer(db.transaction('fuentes', 'readwrite').objectStore('fuentes')); q.onsuccess = () => { si(q.result); db.close(); }; q.onerror = () => { no(q.error); db.close(); }; };
   });
+  $('f-fuente').onchange = async ev => {
+    const l = [...ev.target.files], bien = [];
+    ev.target.value = '';
+    for (const [k, f] of l.entries()) {
+      const nombre = f.name.replace(/\.\w+$/, '').replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim().slice(0, 28) || 'Mi fuente', x = { id: 'mia' + Date.now().toString(36) + k, nombre, datos: null };
+      try { if (f.size > 16e6) throw 0; x.datos = await f.arrayBuffer(); ponChip(await LT.agregaLetra(x)); } catch { continue; }
+      bien.push(x);
+      p.letras = [...p.letras, x.id];
+      baul(o => o.put(x)).catch(() => {});
+    }
+    if (!bien.length) return l.length && aviso('Ese archivo no es una fuente que el navegador pueda usar. Prueba con un .ttf o un .otf.', 6000);
+    modoMias = true;
+    pintaFuentes();
+    cambia();
+    aviso(bien.length > 1 ? `Agregué ${bien.length} fuentes. Quedan guardadas en este navegador.` : `Agregué «${bien[0].nombre}». Queda guardada en este navegador.`);
+  };
+  let modoMias = false;
+  const pintaFuentes = () => {
+    const n = p.letras.length, todas = n === LT.letras.length;
+    pulsa($('modo-fuentes'), todas ? 'todas' : n || modoMias ? 'mias' : 'estilo');
+    $('nota-fuentes').textContent = todas ? `Los ${n} se turnan, uno en cada línea. Toca uno para quitarlo.` : n > 1 ? `Elegiste ${n}: se turnan, uno en cada línea.` : n ? 'Toda la letra sale con el que elegiste. Toca otro para sumarlo.' : modoMias ? 'Toca uno o varios.' : 'Cada estilo usa los suyos. Toca uno o varios para cambiarlos.';
+    for (const x of LT.letras) { const c = chips[x.id], k = p.letras.indexOf(x.id); if (c.s.textContent !== ejemplo()) { c.s.textContent = ejemplo(); if (c.lista) c.cabe(); } c.b.setAttribute('aria-pressed', k >= 0); numera(c.b, k, n > 1); }
+    pulsa($('caso'), p.caso);
+    $('tamano').value = p.tamano;
+  };
+  $('modo-fuentes').onclick = ev => { const v = ev.target.dataset.v; if (!v) return; modoMias = v === 'mias'; if (v !== 'mias' || p.letras.length === LT.letras.length) p.letras = v === 'todas' ? LT.letras.map(x => x.id) : []; pintaFuentes(); cambia(); };
+  $('caso').onclick = ev => { const v = ev.target.dataset.v; if (v != null) { p.caso = v; pintaFuentes(); cambia(); } };
+  $('tamano').oninput = ev => { p.tamano = +ev.target.value; cambia(); };
+
+  /* ---------- Efectos ---------- */
+  const minisEf = {}, minisEn = {};
+  for (const [grupo, ids] of LT.gruposEfecto) {
+    titulillo($('rejilla-efectos'), grupo);
+    for (const id of ids) minisEf[id] = muestra($('rejilla-efectos'), LT.efectos[id].nombre, 200, () => { p.efectos = p.efectos.includes(id) ? p.efectos.filter(x => x !== id) : [...p.efectos, id]; pintaEfectos(); cambia({ sinMinis: true }); ensaya(); });
+  }
+  for (const [id, x] of [['', { nombre: 'La de cada estilo' }], ['varias', { nombre: 'Variadas' }], ...Object.entries(LT.entradas)]) minisEn[id] = muestra($('rejilla-entrada'), x.nombre, 200, () => { p.entrada = id; pintaEfectos(); cambia({ sinMinis: true }); ensaya(); });
   const pintaEfectos = () => {
     LT.ordenEfectos.forEach(id => minisEf[id].b.setAttribute('aria-pressed', p.efectos.includes(id)));
+    for (const id in minisEn) minisEn[id].b.setAttribute('aria-pressed', p.entrada === id);
     $('ef-modo').hidden = p.efectos.length < 2;
     pulsa($('ef-modo'), p.modoEfectos);
     $('fuerza').value = p.fuerza;
     $('ef-todos').disabled = p.efectos.length === LT.ordenEfectos.length;
     $('ef-ninguno').disabled = !p.efectos.length;
   };
-  $('ef-todos').onclick = () => { p.efectos = LT.ordenEfectos.slice(); pintaEfectos(); cambia({ sinMinis: true }); };
+  // los 48 a la vez no dejan ver la letra: se van turnando
+  $('ef-todos').onclick = () => { p.efectos = LT.ordenEfectos.slice(); p.modoEfectos = 'turnos'; pintaEfectos(); cambia({ sinMinis: true }); aviso('Van todos por turnos, uno en cada línea.'); };
   $('ef-ninguno').onclick = () => { p.efectos = []; pintaEfectos(); cambia({ sinMinis: true }); };
   $('ef-modo').onclick = ev => { const v = ev.target.dataset.v; if (v) { p.modoEfectos = v; pintaEfectos(); cambia({ sinMinis: true }); } };
   $('fuerza').oninput = ev => { p.fuerza = +ev.target.value; cambia({ sinMinis: true }); };
   const animaEfectos = t => {
+    const W = 1080, base = (g, S, j) => { g.setTransform(S, 0, 0, S, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = ['#2B0A3D', '#0B3A5B', '#7A1230'][j % 3]; g.fillRect(0, 0, W, W); }, lala = g => { g.fillStyle = '#fff'; g.font = LT.tipo(30 * U, 'titan'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('la la', W / 2, W / 2); };
     LT.ordenEfectos.forEach((id, j) => {
-      const { cv } = minisEf[id], g = cv.getContext('2d'), W = 1080, S = cv.width / W, ef = LT.efectos[id], tt = t + j * 0.37, s = tt % 1.9;
-      const e = { W, H: W, S, t: tt + 4, nivel: 0, golpes: [{ s, n: Math.floor(tt / 1.9) }, { s: s + 1.9, n: Math.floor(tt / 1.9) - 1 }] };
-      g.setTransform(S, 0, 0, S, 0, 0);
-      g.fillStyle = ['#2B0A3D', '#0B3A5B', '#7A1230'][j % 3];
-      g.fillRect(0, 0, W, W);
+      const { b, cv } = minisEf[id];
+      if (!aLaVista.has(b)) return;
+      const g = cv.getContext('2d'), S = cv.width / W, efe = LT.efectos[id], tt = t + j * 0.37, s = tt % 1.9, n = Math.floor(tt / 1.9);
+      const e = { W, H: W, S, t: tt + 4, nivel: 0, texto: 'la la la', mini: true, golpes: [{ s, n }, { s: s + 1.9, n: n - 1 }] };
+      base(g, S, j);
+      const dibuja = () => { if (!efe.dibuja) return; g.save(); efe.dibuja(g, e, p.fuerza, cv); g.restore(); };
+      if (efe.clase === 'detras') dibuja();
       g.save();
-      if (ef.clase === 'camara') { const m = ef.mueve(e, p.fuerza * 1.7); g.translate(W / 2 + m.x, W / 2 + m.y); g.rotate(m.g); g.scale(m.z, m.z); g.translate(-W / 2, -W / 2); }
-      g.fillStyle = '#fff';
-      g.font = LT.tipo(30 * U, 'titan');
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText('la la', W / 2, W / 2);
+      if (efe.clase === 'camara') { const m = efe.mueve(e, p.fuerza * 1.7); g.translate(W / 2 + m.x, W / 2 + m.y); g.rotate(m.g); g.scale(m.z, m.z); g.translate(-W / 2, -W / 2); }
+      lala(g);
       g.restore();
+      if (efe.clase !== 'detras') dibuja();
+    });
+    const ids = Object.keys(LT.entradas);
+    Object.keys(minisEn).forEach((id, j) => {
+      const { b, cv } = minisEn[id];
+      if (!aLaVista.has(b)) return;
+      const g = cv.getContext('2d'), tt = t + j * 0.31, s = tt % 1.8, n = Math.floor(tt / 1.8), q = LT.entradas[id === 'varias' ? ids[n % ids.length] : id];
+      base(g, cv.width / W, j + 1);
       g.save();
-      if (ef.dibuja) ef.dibuja(g, e, p.fuerza, cv);
+      g.translate(W / 2, W / 2);
+      if (q && s < 1.2) q.mueve(g, s, n % 2 ? 1 : -1, { w: 70 * U, h: 30 * U, W, H: W, x: W / 2, y: W / 2 });
+      g.translate(-W / 2, -W / 2);
+      lala(g);
       g.restore();
-      g.globalAlpha = 1;
     });
   };
 
@@ -819,6 +986,7 @@
     if (hasta - desde < 1) return aviso('El video quedaría vacío. Elige un minuto de inicio antes del final.');
     if (cuenta) paraCuenta();
     musica.pausar();
+    if (await LT.pideFuentes(LT.fuentesDe(p))) llegoFuente();
     const conSonido = musica instanceof LT.Archivo, m = conSonido ? musica : new LT.Reloj(hasta + 1);
     if (conSonido) m.conecta();
     m.ir(desde);
@@ -879,9 +1047,36 @@
   const irA = v => {
     panel = v;
     tiras.forEach(b => { const s = b.id === 't-' + v; b.setAttribute('aria-selected', s); b.tabIndex = s ? 0 : -1; $('p-' + b.id.slice(2)).hidden = !s; });
-    if (v === 'estilos') minisPendientes = true;
+    if (v === 'estilos') { minisPendientes = true; ponColores(); }
     guarda();
   };
+  /* Botones para saltar de grupo en grupo dentro de una sección larga. */
+  document.querySelectorAll('.saltos').forEach(caja => {
+    const hoja = caja.closest('[role=tabpanel]'), donde = h => h.getBoundingClientRect().top - hoja.getBoundingClientRect().top - caja.offsetHeight;
+    const lista = [...hoja.querySelectorAll('.titulillo')].map(h => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = h.dataset.corto || h.textContent;
+      if (h.id === 'rotulo-entrada') b.id = 'ir-entrada';
+      b.onclick = () => hoja.scrollTo({ top: hoja.scrollTop + donde(h) - 4, behavior: quieto.matches ? 'auto' : 'smooth' });
+      caja.append(b);
+      return [h, b];
+    });
+    let actual = null;
+    const cual = () => {
+      const alto = hoja.scrollTop + hoja.clientHeight >= hoja.scrollHeight - 2;
+      let k = null;
+      for (const x of lista) if (x[0].offsetParent && (donde(x[0]) < 24 || (alto && x === lista[lista.length - 1]))) k = x[1];
+      if (k === actual) return;
+      if (actual) actual.removeAttribute('aria-current');
+      actual = k;
+      if (!k) return;
+      k.setAttribute('aria-current', 'true');
+      const d = k.offsetLeft - caja.offsetLeft;
+      if (d < caja.scrollLeft + 10 || d + k.offsetWidth > caja.scrollLeft + caja.clientWidth - 10) caja.scrollTo({ left: d - 40, behavior: 'smooth' });
+    };
+    hoja.addEventListener('scroll', cual, { passive: true });
+  });
   tiras.forEach((b, k) => {
     b.onclick = () => irA(b.id.slice(2));
     b.onkeydown = ev => { const d = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0; if (d) { const o = tiras[(k + d + tiras.length) % tiras.length]; o.click(); o.focus(); } };
@@ -902,8 +1097,10 @@
       if (t >= grabando.hasta - 0.02 || (grabando.conSonido && m.a.ended)) paraGrabacion();
       return;
     }
-    if (m.sonando || sucio) {
+    const ens = ensayo ? (ya - ensayo) / 1000 : 9;
+    if (ens < 2.3 && !m.sonando) { pinta(t, Math.max(0, ens)); sucio = true; } else if (m.sonando || sucio) {
       sucio = false;
+      ensayo = 0;
       pinta(t);
       pintaTiempo(t);
       if (panel === 'letra' && m.sonando && !marcando) {
@@ -912,7 +1109,7 @@
         if (k !== ultimaLinea) { ultimaLinea = k; if (!document.activeElement || document.activeElement.type !== 'text') marca(k); }
       }
     }
-    if (panel === 'estilos' && minisPendientes) { minisPendientes = false; pintaMinis(); }
+    if (panel === 'estilos') avanzaMinis();
     if (panel === 'efectos' && ya - ultimoEf > 62 && (!quieto.matches || !ultimoEf)) { ultimoEf = ya; animaEfectos(ya / 1000); }
   };
 
@@ -947,6 +1144,7 @@
       $('nota-buscar').hidden = false;
       $('buscar-caratula').hidden = true;
     }
+    try { for (const f of await Promise.race([baul(o => o.getAll()), new Promise((si, no) => setTimeout(no, 1500))])) ponChip(await LT.agregaLetra(f)); } catch { /* sin fuentes propias */ }
     let e = d && d.p ? d : null;
     if (!e) try { e = JSON.parse(localStorage.getItem('letrero:1')); } catch { e = null; }
     if (e && e.p) {
@@ -957,6 +1155,14 @@
         Object.assign(p, { juntos: true, unico: false, efectos: [...new Set([...n.efectos, ...p.efectos.filter(x => x !== 'confeti')])] });
         if (p.estilos.length < 2) p.estilos = n.estilos;
       }
+      if ((e.v || 1) < 3) {
+        // antes había un solo tipo de letra a la vez, y la mezcla del comienzo no traía los estilos nuevos
+        if (p.letra) p.letras = [p.letra];
+        if (p.estilos.join() === 'marco,clasica,brillo,ventana,notas,karaoke,terminal,chat') p.estilos = LT.estilosMezcla.slice();
+      }
+      delete p.letra;
+      p.letras = (p.letras || []).filter(id => LT.letras.some(x => x.id === id));
+      if (!LT.entradas[p.entrada] && p.entrada !== 'varias') p.entrada = '';
       p.estilos = p.estilos.filter(x => LT.estilos[x]);
       if (!p.estilos.length) p.estilos = LT.estilosMezcla.slice();
       p.efectos = p.efectos.filter(x => LT.efectos[x]);
@@ -984,6 +1190,7 @@
     $('ver-titulo').checked = p.verTitulo;
     $('q-letra').value = esMuestra ? '' : [p.titulo, p.artista].filter(Boolean).join(' ');
     pintaEstilos();
+    pintaFuentes();
     pintaEfectos();
     pintaFondo();
     pintaLetra();
@@ -992,10 +1199,10 @@
     irA(e && e.panel && $('p-' + e.panel) ? e.panel : 'estilos');
     ajustar();
     requestAnimationFrame(ciclo);
-    const ro = new ResizeObserver(ajustar);
+    const ro = new ResizeObserver(() => { ajustar(); ponColores(); });
     ro.observe($('escena'));
     if (!esMuestra && fuente === 'youtube' && location.protocol !== 'file:' && LT.idYouTube($('yt-link').value)) cargaYt(e.pos || p.inicio);
-    Promise.all(LT.archivosFuente.map(([w, f]) => document.fonts.load(`${w} 40px "${f}"`, 'áñA'))).catch(() => {}).then(() => { LT.olvidar(); LT.olvidarAcomodos(); LT.olvidarMezcla(); cambia(); pintaMinis(); pintaLetra(); });
+    Promise.all(LT.archivosFuente.map(([w, f]) => document.fonts.load(`${w} 40px "${f}"`, 'áñA'))).catch(() => {}).then(() => { llegoFuente(); pintaLetra(); });
   };
   LT.prueba = { estado, saltar: t => saltar(t), get p() { return p; }, get musica() { return musica; }, get vista() { return vista; }, get video() { return videoListo; } };
   const hot = window.claude && window.claude.hot;

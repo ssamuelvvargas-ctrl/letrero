@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Letrero de canciones</title>
-<meta name="description" content="Pon la letra de tus canciones en pantalla, encima de una imagen o de un video tuyo, con quince estilos, efectos y video para compartir.">
+<meta name="description" content="Pon la letra de tus canciones en pantalla, encima de una imagen o de un video tuyo, con 39 estilos, 62 tipos de letra, 48 efectos y video para compartir.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffcb05">
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,8 +11,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffcb05'/%3E%3Cpath d='M9 6h6v14h9v6H9z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/fuentes.css?v=3b1d0723">
-<link rel="stylesheet" href="css/letrero.css?v=3b1d0723">
+<link rel="stylesheet" href="css/fuentes.css?v=6bfcca36">
+<link rel="stylesheet" href="css/letrero.css?v=6bfcca36">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -60,6 +60,8 @@
       <button role="tab" id="t-cancion" aria-controls="p-cancion" aria-selected="false" tabindex="-1" type="button">Canción</button>
       <button role="tab" id="t-letra" aria-controls="p-letra" aria-selected="false" tabindex="-1" type="button">Letra</button>
       <button role="tab" id="t-estilos" aria-controls="p-estilos" aria-selected="true" type="button">Estilos</button>
+      <button role="tab" id="t-fondo" aria-controls="p-fondo" aria-selected="false" tabindex="-1" type="button">Fondo</button>
+      <button role="tab" id="t-fuentes" aria-controls="p-fuentes" aria-selected="false" tabindex="-1" type="button">Fuentes</button>
       <button role="tab" id="t-efectos" aria-controls="p-efectos" aria-selected="false" tabindex="-1" type="button">Efectos</button>
       <button role="tab" id="t-grabar" aria-controls="p-grabar" aria-selected="false" tabindex="-1" type="button">Grabar</button>
     </div>
@@ -78,7 +80,7 @@
       <form data-fuente="youtube" id="form-yt" hidden>
         <label for="yt-link">Link del video</label>
         <div class="fila"><input id="yt-link" type="text" inputmode="url" placeholder="https://youtu.be/…" autocomplete="off"><button class="b fuerte" type="submit">Cargar</button></div>
-        <p class="nota">YouTube no deja poner nada encima de su video: la letra sale alrededor. Para que salga encima, elige un video tuyo en «Mi archivo» o una imagen en Estilos.</p>
+        <p class="nota">YouTube no deja poner nada encima de su video: la letra sale alrededor. Para que salga encima, elige un video tuyo en «Mi archivo» o una imagen en Fondo.</p>
       </form>
       <div data-fuente="spotify" hidden>
         <label for="sp-link">Link de la canción en Spotify (opcional)</label>
@@ -111,6 +113,7 @@
           <summary>Pegar o abrir una letra</summary>
           <label for="t-letra-texto" class="oculto">Letra</label>
           <textarea id="t-letra-texto" rows="7" placeholder="Una línea por renglón. Si trae tiempos como [00:12.50], también se usan."></textarea>
+          <p class="nota">¿Tu video de YouTube tiene subtítulos? En su descripción toca «Mostrar transcripción», copia todo y pégalo aquí: ya viene con los tiempos de ese video.</p>
           <div class="fila"><button class="b fuerte" id="usar-letra" type="button">Usar esta letra</button><label class="b archivo"><input id="f-letra" type="file" accept=".lrc,.srt,.vtt,.txt,text/plain">Abrir archivo</label></div>
         </details>
         <div id="sin-tiempos" class="llamado" hidden>
@@ -137,9 +140,12 @@
       </div>
     </div>
 
-    <div role="tabpanel" id="p-estilos" aria-labelledby="t-estilos">
-      <div class="seg" id="modo-estilos" role="group" aria-label="Cuántos estilos usar">
-        <button type="button" data-v="uno">Uno solo</button><button type="button" data-v="varios">Varios</button><button type="button" data-v="todos">Todos</button>
+    <div role="tabpanel" class="larga" id="p-estilos" aria-labelledby="t-estilos">
+      <div class="saltos" role="group" aria-label="Ir a un grupo de estilos"></div>
+      <div class="fila">
+        <button class="b sorpresa" id="sorpresa" type="button">Sorpréndeme</button>
+        <div class="seg" id="modo-estilos" role="group" aria-label="Cuántos estilos usar"><button type="button" data-v="uno">Uno solo</button><button type="button" data-v="varios">Varios</button><button type="button" data-v="todos">Todos</button></div>
+        <button class="b ancho" id="volver-mio" type="button" hidden>Volver a lo que tenía</button>
       </div>
       <div class="cada" id="juntos" hidden>
         <span>Cómo salen</span>
@@ -149,11 +155,12 @@
         <span>Cambiar de estilo cada</span>
         <div class="seg chico" role="group" aria-label="Cada cuántas líneas cambia"><button type="button" data-v="1">1 línea</button><button type="button" data-v="2">2</button><button type="button" data-v="4">4</button><button type="button" data-v="8">8</button></div>
       </div>
-      <div class="rejilla" id="rejilla-estilos"></div>
-      <div class="grupo">
-        <span class="rotulo" id="rotulo-lugar">Dónde sale la letra</span>
-        <div class="seg" id="lugar" role="group" aria-labelledby="rotulo-lugar"><button type="button" data-v="centro">En el centro</button><button type="button" data-v="libre">En cualquier lugar</button></div>
+      <div class="rejilla" id="rejilla-estilos">
+        <div class="zona-colores" id="zona-colores"><span class="rotulo" id="rotulo-colores">Colores</span><div class="colores" id="colores" role="group" aria-labelledby="rotulo-colores"></div></div>
       </div>
+    </div>
+
+    <div role="tabpanel" id="p-fondo" aria-labelledby="t-fondo" hidden>
       <div class="grupo">
         <span class="rotulo" id="rotulo-fondo">Qué va detrás</span>
         <div class="seg" id="fondo" role="group" aria-labelledby="rotulo-fondo"><button type="button" data-v="estilo">El del estilo</button><button type="button" data-v="color">Color</button><button type="button" data-v="foto">Imagen o video</button></div>
@@ -164,35 +171,46 @@
         </div>
       </div>
       <div class="grupo">
+        <span class="rotulo" id="rotulo-lugar">Dónde sale la letra</span>
+        <div class="seg" id="lugar" role="group" aria-labelledby="rotulo-lugar"><button type="button" data-v="centro">En el centro</button><button type="button" data-v="libre">En cualquier lugar</button></div>
+      </div>
+      <div class="grupo">
         <label for="firma">Tu usuario, abajo (opcional)</label>
         <input id="firma" type="text" placeholder="@tuusuario" autocomplete="off" autocapitalize="off" maxlength="40">
         <label class="marca" id="zona-titulo"><input id="ver-titulo" type="checkbox">Mostrar el título arriba</label>
       </div>
-      <div class="grupo">
-        <span class="rotulo" id="rotulo-colores">Colores</span>
-        <div class="colores" id="colores" role="group" aria-labelledby="rotulo-colores"></div>
-      </div>
-      <div class="grupo">
-        <span class="rotulo" id="rotulo-tipos">Tipo de letra</span>
-        <div class="tipos" id="tipos" role="group" aria-labelledby="rotulo-tipos"></div>
-      </div>
-      <div class="grupo">
-        <label for="tamano">Tamaño de la letra</label>
-        <input id="tamano" type="range" min="0.7" max="1.3" step="0.05" value="1">
-      </div>
     </div>
 
-    <div role="tabpanel" id="p-efectos" aria-labelledby="t-efectos" hidden>
-      <div class="fila"><button class="b" id="ef-todos" type="button">Todos</button><button class="b" id="ef-ninguno" type="button">Ninguno</button></div>
+    <div role="tabpanel" class="larga" id="p-fuentes" aria-labelledby="t-fuentes" hidden>
+      <div class="saltos" role="group" aria-label="Ir a un grupo de tipos de letra"></div>
+      <div class="grupo">
+        <div class="seg" id="modo-fuentes" role="group" aria-label="Qué tipos de letra usar"><button type="button" data-v="estilo">Los del estilo</button><button type="button" data-v="mias">Los que elija</button><button type="button" data-v="todas">Todos</button></div>
+        <p class="nota" id="nota-fuentes" role="status"></p>
+      </div>
+      <div class="renglon">
+        <div class="seg chico" id="caso" role="group" aria-label="Mayúsculas o minúsculas"><button type="button" data-v="" aria-label="Como está escrita">Aa</button><button type="button" data-v="may" aria-label="Todo en mayúsculas">AA</button><button type="button" data-v="min" aria-label="Todo en minúsculas">aa</button></div>
+        <label for="tamano">Tamaño</label>
+        <input id="tamano" type="range" min="0.7" max="1.3" step="0.05" value="1">
+      </div>
+      <div class="fuentes" id="fuentes"><label class="suma" id="suma-fuente"><input id="f-fuente" type="file" accept=".ttf,.otf,.woff,.woff2" multiple><strong>Agregar una fuente</strong><small>Archivo .ttf, .otf o .woff</small></label></div>
+    </div>
+
+    <div role="tabpanel" class="larga" id="p-efectos" aria-labelledby="t-efectos" hidden>
+      <div class="saltos" role="group" aria-label="Ir a un grupo de efectos"></div>
+      <div id="zona-entrada" class="grupo">
+        <span class="titulillo" id="rotulo-entrada" data-corto="Entrada">Cómo entra cada línea</span>
+        <div class="tira" id="rejilla-entrada" role="group" aria-labelledby="rotulo-entrada"></div>
+      </div>
+      <div class="renglon">
+        <button class="b" id="ef-todos" type="button">Todos</button><button class="b" id="ef-ninguno" type="button">Ninguno</button>
+        <label for="fuerza">Fuerza</label>
+        <input id="fuerza" type="range" min="0.4" max="1.6" step="0.1" value="1">
+      </div>
       <div class="cada" id="ef-modo" hidden>
         <span>Cómo salen</span>
         <div class="seg chico" role="group" aria-label="Cómo salen los efectos"><button type="button" data-v="juntos">Todos juntos</button><button type="button" data-v="turnos">Uno por línea</button></div>
       </div>
       <div class="rejilla" id="rejilla-efectos"></div>
-      <div class="grupo">
-        <label for="fuerza">Fuerza de los efectos</label>
-        <input id="fuerza" type="range" min="0.4" max="1.6" step="0.1" value="1">
-      </div>
     </div>
 
     <div role="tabpanel" id="p-grabar" aria-labelledby="t-grabar" hidden>
@@ -220,15 +238,18 @@
   </section>
 </main>
 
-<script src="js/base.js?v=3b1d0723"></script>
-<script src="js/estilos-a.js?v=3b1d0723"></script>
-<script src="js/estilos-b.js?v=3b1d0723"></script>
-<script src="js/efectos.js?v=3b1d0723"></script>
-<script src="js/mezcla.js?v=3b1d0723"></script>
-<script src="js/motor.js?v=3b1d0723"></script>
-<script src="js/musica.js?v=3b1d0723"></script>
-<script src="js/grabar.js?v=3b1d0723"></script>
-<script src="js/demo.js?v=3b1d0723"></script>
-<script src="js/app.js?v=3b1d0723"></script>
+<script src="js/base.js?v=6bfcca36"></script>
+<script src="js/estilos-a.js?v=6bfcca36"></script>
+<script src="js/estilos-b.js?v=6bfcca36"></script>
+<script src="js/efectos.js?v=6bfcca36"></script>
+<script src="js/efectos-b.js?v=6bfcca36"></script>
+<script src="js/mezcla.js?v=6bfcca36"></script>
+<script src="js/estilos-c.js?v=6bfcca36"></script>
+<script src="js/estilos-d.js?v=6bfcca36"></script>
+<script src="js/motor.js?v=6bfcca36"></script>
+<script src="js/musica.js?v=6bfcca36"></script>
+<script src="js/grabar.js?v=6bfcca36"></script>
+<script src="js/demo.js?v=6bfcca36"></script>
+<script src="js/app.js?v=6bfcca36"></script>
 </body>
 </html>

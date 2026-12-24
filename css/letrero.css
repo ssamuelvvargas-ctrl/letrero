@@ -60,7 +60,7 @@ h1{margin:0;background:var(--aviso-fondo);color:var(--aviso-letra);font:400 clam
 /* La cinta de secciones */
 .mesa{display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--mesa)}
 .tiras{background:var(--cinta);display:flex}
-.tiras button{flex:1;min-height:48px;color:#fff;font-weight:600;font-size:15px;border-radius:0}
+.tiras button{flex:1 1 auto;min-height:48px;color:#fff;font-weight:600;font-size:clamp(12.5px,3.7vw,15px);border-radius:0;padding:0 1px}
 .tiras button[aria-selected=true]{background:var(--mesa);color:var(--tinta);font-weight:800}
 .tiras button:focus-visible{outline-offset:-4px}
 [role=tabpanel]{overflow-y:auto;overscroll-behavior:contain;padding:16px 16px 28px;display:flex;flex-direction:column;gap:16px}
@@ -115,10 +115,35 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .colores button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px 0 6px;border-radius:9px;background:var(--relleno);font-size:14px;font-weight:600}
 .colores i{width:32px;height:32px;border-radius:6px;flex:none}
 .colores button[aria-pressed=true]{background:var(--tinta);color:var(--mesa)}
-.tipos{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:0 16px 6px;scrollbar-width:thin}
-.tipos button{flex:none;min-height:60px;padding:6px 14px;border-radius:9px;background:var(--relleno);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;font-size:13px;gap:2px}
-.tipos span{font-size:23px;line-height:1.1;white-space:nowrap}
-.tipos button[aria-pressed=true]{background:var(--tinta);color:var(--mesa)}
+.titulillo{grid-column:1/-1;font-weight:800;font-size:17px;line-height:1.2;margin-top:8px}
+.grupo>.titulillo,.rejilla>.titulillo:first-child,.fuentes>.titulillo:first-child{margin-top:0}
+/* Botones para saltar de un grupo a otro: quedan arriba mientras se baja */
+[role=tabpanel].larga{padding-top:0}
+.saltos{position:sticky;top:0;z-index:2;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px -8px;padding:10px 16px 8px;background:var(--mesa)}
+.saltos::-webkit-scrollbar{display:none}
+.saltos button{flex:none;min-height:40px;padding:0 13px;border-radius:20px;background:var(--relleno);font-weight:600;font-size:14px;white-space:nowrap}
+.saltos button[aria-current=true]{background:var(--tinta);color:var(--mesa)}
+.tira{display:flex;gap:10px;overflow-x:auto;margin:0 -16px -4px;padding:7px 16px 10px;scrollbar-width:thin}
+.tira .mini{flex:0 0 98px}
+.renglon{display:flex;align-items:center;gap:8px}
+.renglon .b{flex:none;padding:0 13px}
+.renglon label{flex:none;margin-left:4px}
+.renglon input[type=range]{flex:1 1 60px}
+.zona-colores{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;padding:2px 0 6px}
+.fuentes{display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:8px}
+.fuentes button{position:relative;min-height:68px;padding:6px 12px;border-radius:9px;background:var(--relleno);display:flex;flex-direction:column;justify-content:center;gap:3px;text-align:left;font-size:13px;overflow:hidden}
+.fuentes button>span{height:34px;line-height:34px;white-space:nowrap;overflow:visible}
+.fuentes button[aria-pressed=true]{background:var(--tinta);color:var(--mesa)}
+.fuentes b{position:absolute;top:5px;right:5px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;display:grid;place-items:center;background:var(--acento);color:var(--sobre-acento);font-size:13px;font-weight:800}
+.fuentes .suma{position:relative;min-height:68px;padding:6px 12px;border-radius:9px;border:2px dashed var(--tenue);display:flex;flex-direction:column;justify-content:center;gap:3px;cursor:pointer}
+.fuentes .suma small{font-weight:400;font-size:13px}
+.fuentes .suma:focus-within{outline:3px solid var(--acento);outline-offset:2px}
+.propia{position:relative;display:grid}
+.fuentes .propia .quita{position:absolute;right:0;bottom:0;width:40px;height:40px;min-height:40px;padding:0;display:grid;place-items:center;background:none;color:inherit;font-size:22px}
+.fuentes .propia [aria-pressed=true]+.quita{color:var(--mesa)}
+.sorpresa{flex:1 1 auto;padding:0 12px;min-height:50px;background:var(--acento);color:var(--sobre-acento);font-weight:800}
+#modo-estilos{flex:1 1 212px}
+#modo-estilos button{flex:1 1 auto;white-space:nowrap}
 .foto{display:flex;gap:12px;align-items:center}
 .foto canvas{width:72px;height:72px;border-radius:8px;flex:none}
 .foto>div{display:flex;flex-wrap:wrap;gap:8px}
@@ -176,7 +201,9 @@ details textarea{margin-bottom:8px}
   .arranque .b{margin-left:0;padding:0 16px;font-size:15px}
   .tiempo{font-size:15px}
   [role=tabpanel]{padding:22px 22px 32px;gap:20px}
-  .tipos{margin:0 -22px;padding:0 22px 8px}
+  .saltos{flex-wrap:wrap;margin:0 -22px -10px;padding:16px 22px 10px}
+  .tira{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:12px 10px;overflow:visible;margin:0;padding:4px 0 6px}
+  .tiras button{font-size:clamp(12.5px,1.5vw,15px)}
 }
 @media (max-height:660px){
   .redondo{width:42px;height:42px}

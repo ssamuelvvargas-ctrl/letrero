@@ -358,11 +358,18 @@
   LT.primerArtista = a => String(a || '').split(/\s+(?:x|ft\.?|feat\.?|featuring|con|vs\.?|and|y)\s+|\s*[,&/;+]\s*/i)[0].trim();
   const plano = s => String(s || '').replace(/[¿?¡!"“”«»()[\]{}]/g, ' ').replace(/\s+/g, ' ').trim();
   const igual = s => plano(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const pideLetra = async consulta => {
-    const r = await fetch('https://lrclib.net/api/search?' + new URLSearchParams({ q: consulta }), { headers: { 'Lrclib-Client': 'Letrero 1.0 (uso personal)' } });
-    if (!r.ok) throw new Error('El buscador de letras no respondió (' + r.status + '). Intenta de nuevo en un momento.');
-    return (await r.json()).filter(x => !x.instrumental && (x.syncedLyrics || x.plainLyrics));
+  const pideLrc = async (que, datos) => {
+    for (let k = 0; ; k++) {
+      const r = await fetch(`https://lrclib.net/api/${que}?` + new URLSearchParams(datos), { headers: { 'Lrclib-Client': 'Letrero 1.0 (uso personal)' } });
+      if (r.ok) return r.json();
+      if (r.status === 404) return null;
+      // si se le pregunta muy seguido pide esperar un poco
+      if ((r.status !== 429 && r.status !== 503) || k > 2) throw new Error('El buscador de letras no respondió (' + r.status + '). Intenta de nuevo en un momento.');
+      await new Promise(z => setTimeout(z, 1200 * (k + 1)));
+    }
   };
+  const sirven = l => (l || []).filter(x => x && !x.instrumental && (x.syncedLyrics || x.plainLyrics));
+  const pideLetra = async consulta => sirven(await pideLrc('search', { q: consulta }));
   /* Prueba de lo más exacto a lo más suelto: con todos los artistas juntos muchas veces no aparece.
      `suya` dice si el resultado es de ese artista, para no poner la letra de otra canción que se llama igual. */
   LT.buscarLetra = async (titulo, artista, total) => {
@@ -375,6 +382,12 @@
       if (!lista.length) lista = r;
     }
     const lejos = x => (total ? Math.min(60, Math.abs((x.duration || 0) - total)) : 0), suya = x => !uno || igual(x.artistName).includes(igual(uno));
+    // el video oficial suele durar más que el disco: se busca si hay letra hecha para esa duración
+    if (total && uno && lista.length && !lista.some(x => x.syncedLyrics && suya(x) && lejos(x) < 3)) {
+      const datos = { track_name: plano(corto), artist_name: uno };
+      const [otras, justa] = await Promise.all([pideLrc('search', datos).catch(() => null), pideLrc('get', { ...datos, duration: Math.round(total) }).catch(() => null)]), hay = new Set(lista.map(x => x.id));
+      lista = [...lista, ...sirven([justa, ...(otras || [])]).filter(x => x.id == null || !hay.has(x.id) && hay.add(x.id))];
+    }
     return lista.sort((a, b) => (!!b.syncedLyrics - !!a.syncedLyrics) || suya(b) - suya(a) || lejos(a) - lejos(b)).slice(0, 10)
       .map(x => ({ titulo: x.trackName || x.name || '', artista: x.artistName || '', disco: x.albumName || '', dura: x.duration || 0, conTiempo: !!x.syncedLyrics, suya: suya(x), letra: x.syncedLyrics || x.plainLyrics }));
   };

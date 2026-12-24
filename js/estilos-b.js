@@ -92,7 +92,7 @@
     return { w: Math.min(W * 0.91, h * 0.98), h };
   };
   const hacerPagina = (c, e, l) => {
-    const P = e.pal, { w, h, ancha } = medidaPagina(e), f = e.letra('abril', 400);
+    const P = e.pal, { w, h, ancha } = medidaPagina(e), f = e.letra('abril', 400, l.n);
     return pieza(`pag|${P.nombre}|${l.n}|${l.texto}|${e.marca}|${e.fotoId}`, e.S, w, h, g => {
       const pad = 3.6 * U, wi = w - 2 * pad, alto = h > 120 * U;
       sombra(g, e.S, 'rgba(0,0,0,.5)', 3.4 * U, 0.6 * U, 1.6 * U);
@@ -202,7 +202,7 @@
   const acomodaRecortes = (c, e, l) => recuerda(`rec|${l.n}|${l.texto}|${e.marca}|${e.W}x${e.H}|${e.pal.nombre}`, () => {
     const P = e.pal, { W, H } = e, ancho = e.libre && W > H ? W * 0.6 : W - 9 * U, alto = H * (e.libre ? (H > W ? 0.36 : 0.56) : H > W ? 0.66 : 0.8), palabras = l.texto.split(/\s+/).filter(Boolean);
     const cara = k => {
-      const m = e.fam ? [e.letra().fam, e.letra().peso] : elige(MODELOS, l.n, k, 1), [papel, tinta] = elige(P.papeles, l.n, k, 2);
+      const m = e.fam ? [e.letra('', 0, l.n).fam, e.letra('', 0, l.n).peso] : elige(MODELOS, l.n, k, 1), [papel, tinta] = elige(P.papeles, l.n, k, 2);
       return { fam: m[0], peso: m[1], papel, tinta, f: 0.86 + azar(l.n, k, 3) * 0.3, mayus: azar(l.n, k, 4) > 0.36, giro: (azar(l.n, k, 5) - 0.5) * 0.3, b: [0, 1, 2, 3, 4, 5, 6, 7].map(j => (azar(l.n * 31 + k, j, 6) - 0.5) * 0.13) };
     };
     let k = 0;
@@ -302,7 +302,7 @@
 
   /* ================= Karaoke ================= */
   const acomodaKaraoke = (c, e, texto, max, alto, n) => recuerda(`kar|${n}|${texto}|${max.toFixed(0)}|${alto.toFixed(0)}|${e.marca}|${e.W}`, () => {
-    const f = e.letra('titan', 400), q = LT.cuadrar(c, texto, { ...f, ancho: e.W - 12 * U, alto, max, min: 3.4 * U, alt: 1.22 });
+    const f = e.letra('titan', 400, n), q = LT.cuadrar(c, texto, { ...f, ancho: e.W - 12 * U, alto, max, min: 3.4 * U, alt: 1.22 });
     c.font = tipo(q.tam, f.fam, f.peso);
     const esp = c.measureText(' ').width, palabras = [];
     const filas = q.filas.map((r, k) => {
@@ -416,7 +416,7 @@
 
   /* ================= Neón ================= */
   const acomodaNeon = (c, e, l) => recuerda(`neo|${l.n}|${l.texto}|${e.marca}|${e.W}x${e.H}`, () => {
-    const f = e.letra('neon', 400), alto = e.H * (e.libre ? (e.H > e.W ? 0.3 : 0.44) : e.H > e.W ? 0.5 : 0.62), q = LT.cuadrar(c, l.texto, { ...f, ancho: (e.libre ? Math.min(e.W, 100 * U) : e.W) - (e.libre ? 24 : 16) * U, alto, max: (e.libre ? 14 : 19) * U * e.k, min: 4 * U, alt: 1.16 });
+    const f = e.letra('neon', 400, l.n), alto = e.H * (e.libre ? (e.H > e.W ? 0.3 : 0.44) : e.H > e.W ? 0.5 : 0.62), q = LT.cuadrar(c, l.texto, { ...f, ancho: (e.libre ? Math.min(e.W, 100 * U) : e.W) - (e.libre ? 24 : 16) * U, alto, max: (e.libre ? 14 : 19) * U * e.k, min: 4 * U, alt: 1.16 });
     c.font = tipo(q.tam, f.fam, f.peso);
     const esp = c.measureText(' ').width, palabras = [];
     q.filas.forEach((r, k) => {
@@ -599,7 +599,7 @@
         g.fill();
       };
       // primero se acomoda la letra: si ocupa mucho, la cinta de arriba le cede su espacio
-      const l = e.lineas[Math.max(0, i)], f = e.fam ? e.letra() : { fam: 'silk', peso: 400 }, max = cols - 5;
+      const l = e.lineas[Math.max(0, i)], f = e.fam ? e.letra('', 0, l.n) : { fam: 'silk', peso: 400 }, max = cols - 5;
       const texto = f.fam === 'silk' ? l.texto.toLocaleUpperCase('es') : l.texto;
       let libre = fils - 34, elegida = null, conCinta = true;
       const opciones = f.fam === 'silk' ? [[8, 4], [8, 3], [8, 2], [8, 1]] : [[34, 1], [27, 1], [22, 1], [18, 1], [15, 1], [12, 1]];
@@ -651,7 +651,7 @@
 
   /* ================= Letra gigante ================= */
   const acomodaGigante = (c, e, l) => recuerda(`gig|${l.n}|${l.texto}|${e.marca}|${e.W}x${e.H}`, () => {
-    const f = e.letra('anton', 400), palabras = l.texto.toLocaleUpperCase('es').split(/\s+/).filter(Boolean), N = palabras.length;
+    const f = e.letra('anton', 400, l.n), palabras = l.texto.toLocaleUpperCase('es').split(/\s+/).filter(Boolean), N = palabras.length;
     const ancho = e.libre && e.W > e.H ? e.W * 0.62 : e.W - 9 * U, alto = e.libre ? e.H * (e.H > e.W ? 0.5 : 0.64) : e.H - 12 * U, base = 100;
     c.font = tipo(base, f.fam, f.peso);
     const cap = c.measureText('H').actualBoundingBoxAscent / base, w = palabras.map(p => c.measureText(p).width), esp = c.measureText(' ').width;

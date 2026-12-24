@@ -7,12 +7,16 @@
   const H = LT.hacer, TAU = Math.PI * 2;
 
   /* ---------- Tres estilos que solo existen como tarjeta ---------- */
-  const varia = (e, n, lista) => (e.fam ? e.letra() : (([fam, peso]) => ({ fam, peso }))(elige(lista, n + 5, 3, 1)));
-  const FUERTES = [['figtree', 700], ['caveat', 700], ['alfa', 400], ['titan', 400], ['abril', 400], ['elite', 400], ['lobster', 400], ['anton', 400]];
+  /* Un tipo distinto para cada línea, sin repetir el de la anterior; o los que eligió la persona. */
+  const varia = (e, l, salto, lista) => {
+    if (e.fam) return e.letra('', 0, l.n);
+    const L = lista.length, n = l.n + 3 + salto, cual = k => Math.floor(azar(k, 3, 1) * L) % L, a = cual(n), [fam, peso] = lista[a === cual(n - 1) ? (a + 1) % L : a];
+    return { fam, peso };
+  };
   const numero = l => String(Math.max(0, l.n) + 1).padStart(2, '0');
 
   const hacerMarco = (c, e, l) => {
-    const P = e.pal, luz = P.luces[(l.n + P.luces.length) % P.luces.length], f = varia(e, l.n, FUERTES), pad = 3.6 * U, cab = 6 * U;
+    const P = e.pal, luz = P.luces[(l.n + P.luces.length) % P.luces.length], f = varia(e, l, 0, [['marcador', 400], ['moderna', 800], ['elite', 400], ['titan', 400], ['caveat', 700], ['abril', 400], ['historieta', 400], ['alfa', 400], ['baile', 700], ['anton', 400]]), pad = 3.6 * U, cab = 6 * U;
     const q = LT.cuadrar(c, l.texto, { ...f, ancho: 62 * U, alto: 34 * U, max: 7.8 * U * e.k, min: 3 * U, alt: 1.16 }), w = Math.max(44 * U, q.ancho + 2 * pad), h = cab + q.alto + pad * 1.5;
     const p = pieza(`marco|${P.nombre}|${l.n}|${l.texto}|${e.marca}`, e.S, w, h, g => {
       sombra(g, e.S, luz, 4.2 * U);
@@ -39,7 +43,7 @@
   };
 
   const hacerClasica = (c, e, l) => {
-    const P = e.pal, f = varia(e, l.n + 40, FUERTES), pad = 3.4 * U, cab = 5.2 * U;
+    const P = e.pal, f = varia(e, l, 40, [['baile', 700], ['rechoncha', 400], ['elite', 400], ['lobster', 400], ['revista', 900], ['titan', 400], ['marcador', 400], ['alfa', 400], ['figtree', 700]]), pad = 3.4 * U, cab = 5.2 * U;
     const q = LT.cuadrar(c, l.texto, { ...f, ancho: 62 * U, alto: 36 * U, max: 8 * U * e.k, min: 3 * U, alt: 1.14 }), w = Math.max(46 * U, q.ancho + 2 * pad), h = cab + q.alto + pad * 1.7;
     const p = pieza(`clasica|${P.nombre}|${l.n}|${l.texto}|${e.marca}`, e.S, w, h, g => {
       g.fillStyle = P.sombra;
@@ -67,7 +71,7 @@
   };
 
   const hacerBrillo = (c, e, l) => {
-    const P = e.pal, luz = P.luces[(l.n + P.luces.length) % P.luces.length], f = varia(e, l.n + 80, [['figtree', 700], ['titan', 400], ['lobster', 400], ['caveat', 700], ['bungee', 400]]);
+    const P = e.pal, luz = P.luces[(l.n + P.luces.length) % P.luces.length], f = varia(e, l, 80, [['moderna', 800], ['titan', 400], ['lobster', 400], ['caveat', 700], ['bungee', 400], ['playa', 400], ['comic', 400], ['disco', 400]]);
     const q = LT.cuadrar(c, l.texto, { ...f, ancho: 70 * U, alto: 40 * U, max: 10 * U * e.k, min: 3.4 * U, alt: 1.14 }), w = q.ancho + 3 * U, h = q.alto + 2 * U;
     const p = pieza(`brillo|${P.nombre}|${l.n}|${l.texto}|${e.marca}`, e.S, w, h, g => {
       g.font = tipo(q.tam, f.fam, f.peso);
@@ -97,15 +101,15 @@
     { nombre: 'Celeste', luces: ['#19E3FF'] }, { nombre: 'Rosa', luces: ['#FF2FD0'] }, { nombre: 'Verde', luces: ['#5CFF7A'] }
   ];
   Object.assign(LT.estilos, {
-    marco: { nombre: 'Tarjeta brillante', suelto: true, paletas: LUCES.map(x => ({ ...x, fondo: 'rgba(9,8,20,.94)' })) },
+    marco: { nombre: 'Tarjeta brillante', suelto: true, fuentes: ['marcador', 'moderna', 'historieta', 'baile'], paletas: LUCES.map(x => ({ ...x, fondo: 'rgba(9,8,20,.94)' })) },
     clasica: {
-      nombre: 'Ventana en blanco', suelto: true,
+      nombre: 'Ventana en blanco', suelto: true, fuentes: ['baile', 'rechoncha', 'revista', 'marcador'],
       paletas: [
         { nombre: 'Blanca', papel: '#fff', borde: '#000', tinta: '#000', sombra: '#000' }, { nombre: 'Amarilla', papel: '#FFE94A', borde: '#000', tinta: '#000', sombra: '#000' },
         { nombre: 'Rosada', papel: '#FFC1DC', borde: '#4A0626', tinta: '#4A0626', sombra: '#4A0626' }, { nombre: 'Negra', papel: '#101014', borde: '#fff', tinta: '#fff', sombra: 'rgba(0,0,0,.6)' }
       ]
     },
-    brillo: { nombre: 'Texto con brillo', suelto: true, paletas: LUCES.map(x => ({ ...x, tinta: '#fff' })) }
+    brillo: { nombre: 'Texto con brillo', suelto: true, fuentes: ['moderna', 'playa', 'comic', 'disco'], paletas: LUCES.map(x => ({ ...x, tinta: '#fff' })) }
   });
 
   /* Panel de luces pequeño */
@@ -128,10 +132,12 @@
 
   /* ---------- Cómo se mide y se pinta cada estilo como tarjeta ---------- */
   const simple = (hace, entra) => ({
+    simple: true,
     mide: (c, e, l) => hace(c, e, l),
     pinta(c, e, l, o) { const v = hace(c, e, l); entra ? entra(c, v, o, e, l) : pon(c, v.p, 0, 0, 0, mezcla(0.72, 1, rebote(o.s / 0.3)), lim(o.s / 0.1)); }
   });
   const caja2 = (e, w, h, mas) => ({ ...e, W: w * U, H: h * U, marca: e.marca + '|' + w + 'x' + h, ...mas });
+  LT.piezas = { simple, varia, caja2, numero };
   const objetos = LT.objetos = {
     marco: simple(hacerMarco),
     clasica: simple(hacerClasica, (c, v, o) => pon(c, v.p, 0, 0, 0, mezcla(0.86, 1, sale(o.s / 0.12)), lim(o.s / 0.05))),
@@ -200,7 +206,9 @@
   /* ---------- El fondo ---------- */
   LT.colores = [
     { nombre: 'Verde', t: ['#0D4F27', '#35A853', '#07301A'] }, { nombre: 'Azul', t: ['#0A2A78', '#2F6BFF', '#061640'] }, { nombre: 'Vino', t: ['#5A0A2E', '#D02466', '#2A0416'] },
-    { nombre: 'Naranja', t: ['#A83206', '#FF8A2B', '#5A1702'] }, { nombre: 'Negro', t: ['#101014', '#34343F', '#000'] }
+    { nombre: 'Naranja', t: ['#A83206', '#FF8A2B', '#5A1702'] }, { nombre: 'Negro', t: ['#101014', '#34343F', '#000'] },
+    { nombre: 'Morado', t: ['#2B0F63', '#8A3FFC', '#12052E'] }, { nombre: 'Turquesa', t: ['#04545C', '#12C2B5', '#022A30'] }, { nombre: 'Rosado', t: ['#B01E6A', '#FF7EB6', '#5E0C3A'] },
+    { nombre: 'Amarillo', t: ['#B87B00', '#FFD23F', '#6B4300'] }, { nombre: 'Rojo', t: ['#7A0A0F', '#EF3B3B', '#360306'] }
   ];
   const medida = f => ({ w: f.videoWidth || f.width, h: f.videoHeight || f.height });
   const cubre = (g, f, w, h) => { const m = medida(f), r = Math.max(w / m.w, h / m.h); g.drawImage(f, (w - m.w * r) / 2, (h - m.h * r) / 2, m.w * r, m.h * r); };
@@ -210,6 +218,8 @@
   const fondoVivo = (c, e) => {
     const { W, H: Al, t } = e;
     c.imageSmoothingEnabled = true;
+    // un estilo solo, con «el del estilo»: cada uno trae su lugar
+    if (e.propio) return void c.drawImage(capa('propio', e.propio + '|' + (e.p.pal[e.propio] || 0), e, g => { const E = LT.estilos[e.propio]; E.fondo(g, E.paletas[(e.p.pal[e.propio] || 0) % E.paletas.length], W, Al, e); velo(g, W, Al); }), 0, 0, W, Al);
     if (e.video && e.video.videoWidth && e.video.readyState >= 2) {
       // el video completo al centro y, si no llena, él mismo difuminado a los lados
       const f = e.video, m = medida(f), forma = (m.w / m.h) / (W / Al);
@@ -281,10 +291,10 @@
   /* ---------- Dónde va cada tarjeta ---------- */
   const acomodos = new Map();
   const encima = (a, b) => Math.max(0, Math.min(a.x + a.w / 2, b.x + b.w / 2) - Math.max(a.x - a.w / 2, b.x - b.w / 2)) * Math.max(0, Math.min(a.y + a.h / 2, b.y + b.h / 2) - Math.max(a.y - a.h / 2, b.y - b.h / 2));
-  const GIRA = { notas: 0.16, recibo: 0.14, periodico: 0.18, karaoke: 0.1, brillo: 0.08, recortes: 0.08, chat: 0.06, gigante: 0.06 };
+  const GIRA = LT.gira = { notas: 0.16, recibo: 0.14, periodico: 0.18, karaoke: 0.1, brillo: 0.08, recortes: 0.08, chat: 0.06, gigante: 0.06 };
   const entorno = (e, l) => {
     const P = LT.estilos[l.id].paletas;
-    return { ...e, W: 1080, H: 1920, libre: false, foto: null, fotoId: '', pal: P[(e.p.pal[l.id] || 0) % P.length], marca: `obj|${e.p.letra}|${e.p.tamano}|${e.titulo}|${e.artista}` };
+    return { ...e, W: 1080, H: 1920, libre: false, foto: null, fotoId: '', imagen: e.video && e.video.videoWidth && e.video.readyState >= 2 ? e.video : e.foto, pal: P[(e.p.pal[l.id] || 0) % P.length], marca: `obj|${e.fam}|${e.p.tamano}|${e.titulo}|${e.artista}` };
   };
   const acomoda = (c, e, lineas) => {
     const u = e.hueco, clave = `${e.version}|${e.W}x${e.H}|${e.S.toFixed(3)}|${lineas.length}|${lineas[0].t}|${u ? [u.x, u.y, u.w, u.h].map(Math.round) : ''}|${e.arriba}|${e.abajo}|${e.p.lugar}|${lineas.map(l => l.id).join()}`;
@@ -330,10 +340,25 @@
   };
   LT.olvidarMezcla = () => acomodos.clear();
 
+  /* ---------- Cómo entra cada línea ---------- */
+  const brinca = t => { t = lim(t); const n = 7.5625, d = 2.75; return t < 1 / d ? n * t * t : t < 2 / d ? n * (t -= 1.5 / d) * t + 0.75 : t < 2.5 / d ? n * (t -= 2.25 / d) * t + 0.9375 : n * (t -= 2.625 / d) * t + 0.984375; };
+  LT.entradas = {
+    golpe: { nombre: 'Golpe', mueve(c, s) { const k = sale(s / 0.18), z = mezcla(2.4, 1, k); c.scale(z, z); c.globalAlpha *= lim(s / 0.08); } },
+    rebote: { nombre: 'Rebote', mueve(c, s) { const z = Math.max(0.01, mezcla(0.2, 1, rebote(s / 0.42))); c.scale(z, z); c.globalAlpha *= lim(s / 0.08); } },
+    desliza: { nombre: 'Desliza', mueve(c, s, lado, m) { const k = sale(s / 0.4), d = lado > 0 ? m.W - m.x + m.w : -(m.x + m.w); c.translate(d * (1 - k), 0); c.rotate((1 - k) * 0.2 * lado); } },
+    cae: { nombre: 'Cae', mueve(c, s, lado, m) { c.translate(0, -(m.y + m.h) * (1 - brinca(s / 0.75))); } },
+    sube: { nombre: 'Sube', mueve(c, s, lado, m) { const k = sale(s / 0.4); c.translate(0, (m.H - m.y) * 0.5 * (1 - k)); c.globalAlpha *= lim(s / 0.22); } },
+    gira: { nombre: 'Gira', mueve(c, s, lado) { const k = sale(s / 0.45), z = Math.max(0.01, k); c.rotate((1 - k) * TAU * 0.9 * lado); c.scale(z, z); } },
+    voltea: { nombre: 'Voltea', mueve(c, s) { const k = sale(s / 0.42); c.scale(Math.max(0.01, Math.abs(Math.cos((1 - k) * Math.PI * 1.5))), 1); c.globalAlpha *= lim(s / 0.05); } },
+    persiana: { nombre: 'Persiana', mueve(c, s, lado, m) { const k = sale(s / 0.4); c.beginPath(); for (let j = 0; j < 9; j++) c.rect(-m.w, -m.h * 0.75 + j * m.h / 6, m.w * 2, m.h / 6 * k + 0.5); c.clip(); } },
+    parpadea: { nombre: 'Parpadea', mueve(c, s) { c.globalAlpha *= s > 0.62 || Math.floor(s / 0.155) % 2 === 1 ? 1 : 0.12; } },
+    lejos: { nombre: 'Desde el fondo', mueve(c, s) { const k = suave(s / 0.7), z = mezcla(0.35, 1, k); c.scale(z, z); c.globalAlpha *= k; } }
+  };
+  const ENTRAN = Object.keys(LT.entradas);
+
   /* ---------- El cuadro completo ---------- */
-  LT.pintaMezcla = (c, base, lineas, i, t, detras) => {
-    const e = { ...base, t, lineas, k: base.p.tamano, fam: base.p.letra }, propia = LT.letras.find(x => x.id === base.p.letra && x.id), { W, H: Al, p } = e;
-    e.letra = (fam, peso = 400) => (propia ? { fam: propia.id, peso: propia.peso } : { fam, peso });
+  LT.pintaMezcla = (c, base, lineas, i, t, detras, propio) => {
+    const e = { ...base, t, lineas, propio: propio && LT.estilos[propio].fondo ? propio : '', k: base.p.tamano, fam: base.p.letras.join('+'), letra: LT.quienEscribe(base.p) }, { W, H: Al, p } = e;
     const callada = e.mini || (e.hueco && e.hueco.chico), titulo = p.verTitulo && !callada ? [p.titulo, p.artista].filter(Boolean).join(' - ') : '', firma = callada ? '' : p.firma;
     e.arriba = (titulo ? 9 : 3) * U;
     e.abajo = (firma ? 10.5 : 3.4) * U;
@@ -343,12 +368,15 @@
     const { r, K } = acomoda(c, e, lineas), pintaUna = (n, x, y, z, alfa) => {
       const l = lineas[n], s = Math.max(0, t - l.t);
       if (alfa <= 0.01) return;
+      const q = LT.entradas[p.entrada === 'varias' ? ENTRAN[Math.floor(azar(l.n + 11, 61) * ENTRAN.length)] : p.entrada], o = objetos[l.id];
       c.save();
       c.translate(x, y);
       c.rotate(r[n].g);
       c.scale(z, z);
       c.globalAlpha = alfa;
-      objetos[l.id].pinta(c, entorno(e, l), l, { s, voz: Math.max(0.3, l.voz) });
+      if (q && s < 1.2) q.mueve(c, s, l.n % 2 ? 1 : -1, { w: r[n].w / z, h: r[n].h / z, W: W / z, H: Al / z, x: x / z, y: y / z });
+      // con una entrada elegida, la tarjeta no hace además la suya
+      o.pinta(c, entorno(e, l), l, { s: q && o.simple ? s + 5 : s, voz: Math.max(0.3, l.voz) });
       c.restore();
     };
     if (e.libre) {

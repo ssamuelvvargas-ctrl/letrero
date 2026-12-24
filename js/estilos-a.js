@@ -70,7 +70,7 @@
 
   const hacerVentana = (c, e, l) => {
     const P = e.pal, w = Math.min(76 * U, e.W - 20 * U), tb = 7 * U, ic = 11 * U, pad = 4 * U;
-    const f = e.letra('istok', 400);
+    const f = e.letra('istok', 400, l.n);
     const q = LT.cuadrar(c, l.texto, { ...f, ancho: w - pad * 3.4 - ic, alto: 32 * U, max: 7.2 * U * e.k, min: 3 * U, alt: 1.2, parejo: false });
     const h = tb + Math.max(ic, q.alto) + pad * 2 + 10 * U;
     const nombres = l.intro ? ['Reproducir'] : elige([['Aceptar'], ['Aceptar', 'Cancelar'], ['Sí', 'No'], ['Reintentar', 'Cancelar']], l.n, 5);
@@ -283,7 +283,7 @@
 
   /* ================= Notas adhesivas ================= */
   const hacerNota = (c, e, l, q) => {
-    const P = e.pal, f = e.letra('gochi', 400), color = P.notas[(l.n + P.notas.length) % P.notas.length];
+    const P = e.pal, f = e.letra('gochi', 400, l.n), color = P.notas[(l.n + P.notas.length) % P.notas.length];
     return pieza(`nota|${P.nombre}|${l.n}|${l.texto}|${q.toFixed(0)}|${e.marca}`, e.S, q, q, g => {
       const doblez = q * 0.13;
       const hoja = () => {
@@ -449,7 +449,7 @@
   };
   /* Una terminal pequeña por línea, regadas por la pantalla. */
   const terminalSuelta = (c, e, l, n, seg, voz, centro) => {
-    const P = e.pal, w = Math.min(82 * U, e.W - 8 * U), tb = 6.2 * U, f = e.letra('mono', 700), tam = 5.8 * U * e.k, alt = tam * 1.34, ancho = w - 6 * U;
+    const P = e.pal, w = Math.min(82 * U, e.W - 8 * U), tb = 6.2 * U, f = e.letra('mono', 700, l.n), tam = 5.8 * U * e.k, alt = tam * 1.34, ancho = w - 6 * U;
     const texto = l.intro ? 'play ' + (e.titulo || l.texto) : l.texto, total = texto.length, orden = k => [['~', P.ruta], ['$ ', P.texto], [l.intro ? '' : 'echo ', P.texto], [(l.intro ? '' : '"') + texto.slice(0, k) + (k > total && !l.intro ? '"' : ''), P.letra]];
     c.font = tipo(tam, f.fam, f.peso);
     const todas = [];
@@ -552,7 +552,7 @@
 
   /* ================= Chat ================= */
   const hacerGlobo = (c, e, l, mio) => {
-    const P = e.pal, f = e.letra('figtree', 500), max = Math.min(e.W * 0.76, 86 * U), px = 3.4 * U, py = 2.3 * U;
+    const P = e.pal, f = e.letra('figtree', 500, l.n), max = Math.min(e.W * 0.76, 86 * U), px = 3.4 * U, py = 2.3 * U;
     const q = LT.cuadrar(c, l.texto, { ...f, ancho: max - 2 * px, alto: 60 * U, max: 6 * U * e.k, min: 3 * U, alt: 1.22 });
     const w = Math.max(q.ancho + 2 * px, 24 * U), h = q.alto + 2 * py + 3.2 * U;
     const p = pieza(`globo|${P.nombre}|${mio}|${l.n}|${l.texto}|${e.marca}`, e.S, w, h, g => {
@@ -743,7 +743,7 @@
     } else LT.nota(g, x, y, r * 0.95);
   };
   const hacerAviso = (c, e, l, w) => {
-    const P = e.pal, f = e.letra('figtree', 700), ic = 10 * U, pad = 3.2 * U, app = APPS[(l.n + 7) % APPS.length];
+    const P = e.pal, f = e.letra('figtree', 700, l.n), ic = 10 * U, pad = 3.2 * U, app = APPS[(l.n + 7) % APPS.length];
     const q = LT.cuadrar(c, l.texto, { ...f, ancho: w - pad * 2 - ic - 2.6 * U, alto: 34 * U, max: 5.7 * U * e.k, min: 3 * U, alt: 1.16, parejo: false });
     const h = Math.max(ic + pad * 2, q.alto + 5.6 * U + pad * 2 - 0.6 * U);
     const p = pieza(`aviso|${P.nombre}|${l.n}|${l.texto}|${w.toFixed(0)}|${e.marca}`, e.S, w, h, g => {
@@ -830,7 +830,7 @@
   /* ================= Recibo ================= */
   /* Un tiquete por línea, regados por la pantalla. */
   const hacerTiquete = (c, e, l) => {
-    const P = e.pal, f = e.letra('caja', 400), w = Math.min(68 * U, e.W - 10 * U), pad = 3.8 * U, texto = l.texto.toLocaleUpperCase('es');
+    const P = e.pal, f = e.letra('caja', 400, l.n), w = Math.min(68 * U, e.W - 10 * U), pad = 3.8 * U, texto = l.texto.toLocaleUpperCase('es');
     const q = LT.cuadrar(c, texto, { ...f, ancho: w - 2 * pad, alto: 40 * U, max: 8 * U * e.k, min: 3.4 * U, alt: 1.16, parejo: false });
     const y0 = 9.4 * U, h = y0 + q.alto + 10.5 * U;
     const p = pieza(`tiq|${P.nombre}|${l.n}|${l.texto}|${e.marca}`, e.S, w, h, g => {

@@ -66,25 +66,129 @@ const Letrero = window.Letrero = {};
     ['400', 'Lobster'], ['400', 'Titan One'], ['400', 'Tilt Neon'], ['400', 'Pixelify Sans'], ['400', 'Silkscreen'],
     ['400', 'VT323'], ['400', 'Bungee']
   ];
-  /* Tipos de letra que la persona puede poner en cualquier estilo. */
-  LT.letras = [
-    { id: '', nombre: 'La de cada estilo' },
-    { id: 'gochi', nombre: 'A mano', peso: 400 },
-    { id: 'caveat', nombre: 'Cursiva suelta', peso: 700 },
-    { id: 'lobster', nombre: 'Rótulo', peso: 400 },
-    { id: 'titan', nombre: 'Redonda gruesa', peso: 400 },
-    { id: 'anton', nombre: 'Alta y apretada', peso: 400 },
-    { id: 'alfa', nombre: 'Bloque', peso: 400 },
-    { id: 'bungee', nombre: 'Aviso de calle', peso: 400 },
-    { id: 'abril', nombre: 'Elegante', peso: 400 },
-    { id: 'gotica', nombre: 'Gótica', peso: 700 },
-    { id: 'elite', nombre: 'Máquina de escribir', peso: 400 },
-    { id: 'mono', nombre: 'Código', peso: 700 },
-    { id: 'pixel', nombre: 'Píxel', peso: 400 },
-    { id: 'neon', nombre: 'Tubo de neón', peso: 400 },
-    { id: 'figtree', nombre: 'Limpia', peso: 700 }
-  ];
-  LT.tipo = (tam, fam, peso = 400) => `${peso} ${tam.toFixed(2)}px ${F[fam] || fam}`;
+  /* Tipos de letra que la persona puede poner en cualquier estilo, por grupos.
+     id | familia | peso | nombre | ajuste de tamaño, para que todos se vean parejos | repuesto */
+  LT.gruposLetra = [['mano', 'A mano'], ['cursiva', 'Cursivas'], ['gruesa', 'Gruesas'], ['clasica', 'Elegantes'], ['digital', 'Retro y digitales'], ['efecto', 'Con efecto'], ['propia', 'Tuyas']];
+  const MANO = '"Comic Sans MS", cursive', TABLA = {
+    mano: `gochi|Gochi Hand|400|A mano|1
+      marcador|Permanent Marker|400|Marcador|.92
+      caveat|Caveat|700|Cursiva suelta|1
+      cuaderno|Indie Flower|400|Cuaderno|1.1
+      apuntes|Covered By Your Grace|400|Apuntes|1.1
+      lapiz|Shadows Into Light Two|400|Lápiz|1
+      garabato|Reenie Beanie|400|Garabato|1.38
+      historieta|Gloria Hallelujah|400|Historieta|.88
+      rayada|Rock Salt|400|Rayada|.64`,
+    cursiva: `lobster|Lobster|400|Rótulo|1
+      baile|Dancing Script|700|Baile|1.22
+      playa|Pacifico|400|Playa|.96
+      pincel|Kaushan Script|400|Pincel|1.05
+      firma|Satisfy|400|Firma|1.14
+      cafeteria|Yellowtail|400|Cafetería|1.2
+      gala|Great Vibes|400|Gala|1.38
+      fina|Sacramento|400|Fina|1.42`,
+    gruesa: `titan|Titan One|400|Redonda gruesa|1
+      moderna|Poppins|800|Moderna|.94
+      urbana|Montserrat|900|Urbana|.92
+      figtree|Figtree|700|Limpia|1
+      anton|Anton|400|Alta y apretada|1
+      cartel|Bebas Neue|400|Cartel|1.2
+      alfa|Alfa Slab One|400|Bloque|1
+      bungee|Bungee|400|Aviso de calle|1
+      caricatura|Luckiest Guy|400|Caricatura|.92
+      comic|Bangers|400|Cómic|1.06
+      alegre|Lilita One|400|Alegre|1.04
+      rechoncha|Paytone One|400|Rechoncha|.96
+      blanda|Fredoka|700|Blandita|1
+      chicle|Modak|400|Chicle|1.02
+      sabor|Shrikhand|400|Con sabor|.95
+      pesada|Bowlby One|400|Pesada|.84
+      ancha|Unbounded|800|Ancha|.82
+      cuadrada|Rubik Mono One|400|Cuadrada|.66`,
+    clasica: `abril|Abril Fatface|400|Elegante|1
+      revista|Playfair Display|900|Revista|1
+      editorial|DM Serif Display|400|Editorial|1.06
+      epica|Cinzel|700|Épica|.92
+      teatro|Limelight|400|Teatro|.95
+      vaquera|Rye|400|Vaquera|.92
+      gotica|UnifrakturCook|700|Gótica|1
+      pirata|Pirata One|400|Pirata|1.16`,
+    digital: `elite|Special Elite|400|Máquina de escribir|1
+      mono|JetBrains Mono|700|Código|1
+      pixel|Pixelify Sans|400|Píxel|1
+      arcade|Press Start 2P|400|Videojuego|.58
+      pantalla|VT323|400|Pantalla vieja|1.3
+      neon|Tilt Neon|400|Tubo de neón|1
+      futuro|Orbitron|800|Futurista|.88
+      tablero|Audiowide|400|Tablero|.9
+      disco|Righteous|400|Disco|1
+      rayas|Monoton|400|Tres rayas|.86
+      veloz|Faster One|400|Veloz|.92`,
+    efecto: `volumen|Bungee Shade|400|Con volumen|.72
+      caja3d|Rampart One|400|Caja 3D|.92
+      pintura|Rubik Wet Paint|400|Pintura fresca|.95
+      aerosol|Rubik Spray Paint|400|Aerosol|.94
+      espuma|Rubik Bubbles|400|Espuma|.94
+      danada|Rubik Glitch|400|Dañada|.94
+      terror|Creepster|400|Terror|1.04
+      goteo|Nosifer|400|Goteo|.66`
+  }, AJUSTE = {};
+  LT.letras = [];
+  for (const [grupo, tabla] of Object.entries(TABLA)) for (const fila of tabla.split('\n')) {
+    const [id, familia, peso, nombre, ajuste] = fila.trim().split('|');
+    if (!F[id]) F[id] = `"${familia}", ${grupo === 'mano' || grupo === 'cursiva' ? MANO : grupo === 'clasica' ? 'Georgia, serif' : grupo === 'digital' ? 'Consolas, monospace' : '"Arial Black", sans-serif'}`;
+    if (+ajuste !== 1) AJUSTE[id] = +ajuste;
+    LT.letras.push({ id, familia, peso: +peso, nombre, grupo });
+  }
+  const porId = new Map(LT.letras.map(x => [x.id, x]));
+  LT.tipo = (tam, fam, peso = 400) => `${peso} ${(tam * (AJUSTE[fam] || 1)).toFixed(2)}px ${F[fam] || fam}`;
+
+  /* Con qué tipo va cada línea: el del estilo o, si la persona eligió uno o varios, los suyos por turnos. */
+  LT.quienEscribe = p => {
+    const suyas = (p.letras || []).map(id => porId.get(id)).filter(Boolean), L = suyas.length;
+    return (fam, peso = 400, n = 0) => {
+      if (!L) return { fam, peso };
+      n = Math.max(0, n);
+      const x = suyas[(n + Math.floor(n / L)) % L];
+      return { fam: x.id, peso: x.peso };
+    };
+  };
+
+  /* Los tipos se bajan solo cuando algo los usa. `pideFuentes` dice si faltaba alguno y ya llegó: entonces hay que volver a dibujar. */
+  const listas = new Map();
+  LT.pideFuentes = async ids => {
+    let nueva = false;
+    await Promise.all([...new Set(ids)].map(id => {
+      const x = porId.get(id);
+      let e = listas.get(id);
+      if (!x || e === true) return null;
+      if (!e) listas.set(id, e = document.fonts.load(`${x.peso} 40px "${x.familia}"`, 'áñA').then(f => { listas.set(id, true); return f.length > 0; }).catch(() => { listas.delete(id); return false; }));
+      return e.then(v => { if (v) nueva = true; });
+    }));
+    return nueva;
+  };
+  /* Un tipo que trae la persona en un archivo. Se mide para que se vea del mismo porte que los demás. */
+  LT.agregaLetra = async ({ id, nombre, datos }) => {
+    const familia = 'Letrero ' + id, cara = await new FontFace(familia, datos).load();
+    document.fonts.add(cara);
+    F[id] = `"${familia}", "Arial Black", sans-serif`;
+    const c = LT.lienzo(1, 1).getContext('2d');
+    c.font = `400 100px ${F[id]}`;
+    const alto = (c.measureText('H').actualBoundingBoxAscent + c.measureText('x').actualBoundingBoxAscent) / 2;
+    if (alto > 5) AJUSTE[id] = Math.max(0.55, Math.min(1.7, 60 / alto));
+    const x = { id, familia, peso: 400, nombre, grupo: 'propia', cara };
+    porId.set(id, x);
+    listas.set(id, true);
+    LT.letras.push(x);
+    return x;
+  };
+  LT.quitaLetra = id => { const x = porId.get(id); if (!x) return; document.fonts.delete(x.cara); porId.delete(id); LT.letras.splice(LT.letras.indexOf(x), 1); };
+  /* Los que hacen falta para dibujar este proyecto. */
+  LT.fuentesDe = (p, todos) => {
+    const r = [...(p.letras || [])];
+    for (const id of todos ? Object.keys(LT.estilos) : [...p.estilos, ...p.lineas.map(l => l.estilo).filter(Boolean)]) r.push(...((LT.estilos[id] || {}).fuentes || []));
+    return r;
+  };
 
   /* ---------- Texto ---------- */
   /* Reparte el texto en renglones que caben en `ancho`. */
@@ -111,7 +215,8 @@ const Letrero = window.Letrero = {};
   const parejo = LT.parejo = (c, texto, ancho) => {
     const base = partir(c, texto, ancho);
     if (base.length < 2) return base;
-    let a = ancho * 0.45, b = ancho, mejor = base;
+    // nunca más angosto que la palabra más larga, para no partirla
+    let a = Math.min(ancho, Math.max(ancho * 0.45, ...String(texto).split(/\s+/).map(x => c.measureText(x).width))), b = ancho, mejor = base;
     for (let k = 0; k < 7; k++) {
       const m = (a + b) / 2, f = partir(c, texto, m);
       if (f.length <= base.length && !f.some(x => c.measureText(x).width > ancho)) { mejor = f; b = m; } else a = m;
@@ -191,7 +296,9 @@ const Letrero = window.Letrero = {};
   };
 
   /* ---------- Memoria de dibujos ---------- */
-  const guardados = new Map(), capas = new Map();
+  /* Se guardan los dibujos más recientes, hasta cierta cantidad de pixeles: el iPhone deja en blanco los lienzos si se pasa de su tope. */
+  const guardados = new Map(), capas = new Map(), TOPE_PIEZAS = 15e6, TOPE_CAPAS = 13e6;
+  let ocupan = 0;
   const lienzo = (w, h) => {
     const k = document.createElement('canvas');
     k.width = Math.max(1, Math.ceil(w));
@@ -212,9 +319,11 @@ const Letrero = window.Letrero = {};
     dibuja(g, w, h);
     p = { cv, w, h, borde };
     guardados.set(k, p);
-    if (guardados.size > 70) {
+    ocupan += p.px = cv.width * cv.height;
+    while (guardados.size > 160 || (ocupan > TOPE_PIEZAS && guardados.size > 24)) {
       const [vieja, d] = guardados.entries().next().value;
       d.cv.width = d.cv.height = 0;
+      ocupan -= d.px;
       guardados.delete(vieja);
     }
     return p;
@@ -247,8 +356,11 @@ const Letrero = window.Letrero = {};
     }
     capas.delete(n);
     capas.set(n, p);
-    if (capas.size > 34) {
+    let total = 0;
+    for (const x of capas.values()) total += x.cv.width * x.cv.height;
+    while (capas.size > 90 || (total > TOPE_CAPAS && capas.size > 6)) {
       const [vieja, d] = capas.entries().next().value;
+      total -= d.cv.width * d.cv.height;
       d.cv.width = d.cv.height = 0;
       capas.delete(vieja);
     }
@@ -260,6 +372,7 @@ const Letrero = window.Letrero = {};
     for (const p of capas.values()) p.cv.width = p.cv.height = 0;
     guardados.clear();
     capas.clear();
+    ocupan = 0;
   };
 
   /* Fondo: la imagen de la persona si puso una; si no, el del estilo.

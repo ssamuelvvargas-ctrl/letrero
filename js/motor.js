@@ -5,13 +5,13 @@
   const { U, lim, suave } = LT;
 
   /* Los estilos con los que empieza la mezcla. */
-  LT.estilosMezcla = ['marco', 'clasica', 'brillo', 'ventana', 'notas', 'karaoke', 'terminal', 'chat'];
+  LT.estilosMezcla = ['marco', 'cromo', 'clasica', 'instante', 'brillo', 'comic', 'ventana', 'cuaderno', 'karaoke', 'chat', 'grafiti', 'terminal'];
   LT.proyectoNuevo = () => ({
     titulo: '', artista: '', lineas: [],
     inicio: 0, dura: 30, desfase: 0,
     estilos: LT.estilosMezcla.slice(), cada: 4, unico: false, juntos: true,
     efectos: ['barras', 'polvo'], modoEfectos: 'juntos', fuerza: 1,
-    pal: {}, letra: '', tamano: 1, lugar: 'libre', fondo: 'estilo', color: 0,
+    pal: {}, letras: [], caso: '', entrada: '', tamano: 1, lugar: 'libre', fondo: 'estilo', color: 0,
     verTitulo: true, firma: '',
     formato: '9:16', calidad: 720
   });
@@ -22,17 +22,18 @@
     const d = p.desfase || 0, fin = total || 0;
     const con = p.lineas.filter(l => l.t != null).map(l => ({ ...l, t: Math.max(0, l.t + d) })).sort((a, b) => a.t - b.t);
     const salida = [];
+    const caso = p.caso === 'may' ? s => s.toLocaleUpperCase('es') : p.caso === 'min' ? s => s.toLocaleLowerCase('es') : s => s;
     con.forEach((l, k) => {
       if (!l.texto.trim()) return;
       const sig = con[k + 1], largo = l.texto.length;
       const tope = sig ? sig.t : Math.max(l.t + 4, fin && fin - l.t < 8 ? fin : 0), voz0 = Math.max(1.1, largo * 0.085 + 0.5);
       const hueco = tope - l.t, corte = hueco > Math.max(6, voz0 * 2.4) ? l.t + Math.max(5, voz0 * 1.8) : tope;
-      salida.push({ t: l.t, fin: corte, voz: Math.min((corte - l.t) * 0.9, voz0 * 1.25), texto: l.texto.trim(), estilo: l.estilo || '', n: salida.length });
+      salida.push({ t: l.t, fin: corte, voz: Math.min((corte - l.t) * 0.9, voz0 * 1.25), texto: caso(l.texto.trim()), estilo: l.estilo || '', n: salida.length });
     });
     let r = salida.filter(l => l.fin > desde + 0.15);
     r.forEach(l => { if (l.t < desde) { l.voz = Math.max(0.5, l.voz - (desde - l.t)); l.t = desde; } });
     if (!r.length || r[0].t - desde > 1.1) {
-      const texto = p.titulo || (r.length ? 'Letrero' : 'Aquí va tu canción');
+      const texto = caso(p.titulo || (r.length ? 'Letrero' : 'Aquí va tu canción'));
       const hasta = r.length ? r[0].t : desde + 6;
       r.unshift({ t: desde, fin: hasta, voz: Math.min(2, (hasta - desde) * 0.7), texto, intro: true, estilo: r[0] ? r[0].estilo : '', n: -1 });
     }
@@ -67,12 +68,11 @@
 
   const entornoTramo = (g, base, tramo, t) => {
     const i = Math.max(0, buscar(tramo.lineas, t)), l = tramo.lineas[i], P = LT.estilos[tramo.id].paletas;
-    const p = base.p, propia = LT.letras.find(x => x.id === p.letra && x.id);
+    const p = base.p;
     return {
       ...base, t, lineas: tramo.lineas, i, tramo: tramo.k, final: tramo.ultimo,
       s: Math.max(0, t - l.t), dur: Math.max(0.3, l.fin - l.t), voz: Math.max(0.3, l.voz),
-      pal: P[(p.pal[tramo.id] || 0) % P.length], k: p.tamano, fam: p.letra,
-      letra: (fam, peso = 400) => (propia ? { fam: propia.id, peso: propia.peso } : { fam, peso })
+      pal: P[(p.pal[tramo.id] || 0) % P.length], k: p.tamano, fam: p.letras.join('+'), letra: LT.quienEscribe(p)
     };
   };
 
@@ -93,7 +93,7 @@
     const foto = p.fondo === 'foto' && o.foto ? o.foto : null;
     const base = {
       W, H, S, p, mini, nivel, foto, fotoId: foto ? o.fotoId || 'f' : '', version: o.version || 0, total: o.total || 0,
-      titulo: p.titulo, artista: p.artista, libre: p.lugar !== 'centro', marca: `${p.lugar}|${p.letra}|${p.tamano}|${W}x${H}|${p.titulo}|${p.artista}`
+      titulo: p.titulo, artista: p.artista, libre: p.lugar !== 'centro', marca: `${p.lugar}|${p.letras.join('+')}|${p.tamano}|${W}x${H}|${p.titulo}|${p.artista}`
     };
     const junta = !!o.junta || LT.esMezcla(p, !!(foto || o.video));
     base.espectro = o.espectro || null;
@@ -105,6 +105,7 @@
     const tramo = tramos[k], golpes = [];
     for (let j = ahora; j >= 0 && t - lineas[j].t < 3.2; j--) golpes.push({ s: Math.max(0, t - lineas[j].t), n: lineas[j].n + 2 });
     base.golpes = golpes;
+    base.texto = lineas[ahora].texto;
     const usa = activos(p, lineas[ahora].n), z = p.fuerza;
 
     // cámara
@@ -125,7 +126,7 @@
       c.beginPath();
       c.rect(-4 * U, -4 * U, W + 8 * U, H + 8 * U);
       c.clip();
-      if (LT.estilos[tr.id].suelto) LT.pintaMezcla(c, base, tr.lineas, Math.max(0, buscar(tr.lineas, tt)), tt, () => {});
+      if (LT.estilos[tr.id].suelto) LT.pintaMezcla(c, base, tr.lineas, Math.max(0, buscar(tr.lineas, tt)), tt, () => {}, p.fondo === 'estilo' ? tr.id : '');
       else LT.estilos[tr.id].dibuja(c, entornoTramo(c, base, tr, tt));
       c.restore();
     };
@@ -169,6 +170,20 @@
       r.lineas.sort((a, b) => a.t - b.t || (a.texto ? 1 : -1));
       r.lineas = r.lineas.filter((l, k, a) => l.texto || !a[k + 1] || a[k + 1].t - l.t > 1.2);
       r.conTiempo = r.lineas.length > 0;
+      return r;
+    }
+    // la transcripción copiada de YouTube: el tiempo en un renglón y el texto en el siguiente
+    const renglones = texto.split('\n').map(x => x.trim()), HORA = /^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:\s+(.*))?$/;
+    if (renglones.filter(x => HORA.test(x)).length >= 3 && !/\[\d{1,3}:\d{2}/.test(texto)) {
+      let ult = null;
+      for (const x of renglones) {
+        const m = x.match(HORA);
+        // YouTube da segundos enteros, hacia abajo: en promedio la línea empieza medio segundo después
+        if (m) r.lineas.push(ult = { t: seg(m[1], m[2], m[3]) + 0.4, texto: m[4] || '' });
+        else if (ult && x && !/^\d+ (?:segundo|second|minuto|minute|hora|hour)s?\b[\d ,a-z]*$/i.test(x)) ult.texto = (ult.texto + ' ' + x).trim();
+      }
+      r.lineas.forEach(l => { l.texto = l.texto.replace(/^\d+ (?:segundo|second|minuto|minute)s?(?:[ ,y]+\d+ (?:segundo|second)s?)?\s+/i, '').replace(/\[[^\]]*\]|\((?:m[úu]sica|music|aplausos)\)|[♪♫]/gi, '').replace(/\s+/g, ' ').trim(); });
+      r.conTiempo = true;
       return r;
     }
     let desfase = 0;
