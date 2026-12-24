@@ -461,8 +461,12 @@
     $('tonos').hidden = v !== 'color';
     $('zona-foto').hidden = v !== 'foto';
     const sueltas = v !== 'estilo' || conYt() || p.estilos.every(x => LT.estilos[x].suelto);
-    $('zona-titulo').hidden = !sueltas;
-    $('zona-entrada').hidden = $('ir-entrada').hidden = !sueltas;       // los que tienen escena propia ya traen su entrada
+    $('zona-titulo').hidden = $('zona-oscuro').hidden = !sueltas;
+    $('zona-borroso').hidden = !sueltas || v === 'color' || conYt();      // alrededor de YouTube la imagen ya va difuminada
+    $('borroso').value = p.borroso;
+    $('oscuro').value = p.oscuro;
+    $('zona-entrada').hidden = !sueltas;       // los que tienen escena propia ya traen su entrada
+    document.querySelectorAll('[data-ir=anima]').forEach(b => { b.hidden = !sueltas; });
     const m = $('foto-mini'), im = videoActual() || foto, w = im && (im.videoWidth || im.width), h = im && (im.videoHeight || im.height);
     m.hidden = !im;
     if (im) { const g = m.getContext('2d'), r = Math.max(144 / w, 144 / h); g.drawImage(im, (144 - w * r) / 2, (144 - h * r) / 2, w * r, h * r); }
@@ -476,6 +480,8 @@
     b.onclick = () => { p.color = k; p.fondo = 'color'; pintaFondo(); cambia(); };
     $('tonos').append(b);
   });
+  $('borroso').oninput = ev => { p.borroso = +ev.target.value; cambia({ sinMinis: true }); };
+  $('oscuro').oninput = ev => { p.oscuro = +ev.target.value; cambia({ sinMinis: true }); };
   $('firma').oninput = ev => { p.firma = ev.target.value.trim(); cambia({ sinMinis: true }); };
   $('ver-titulo').onchange = ev => { p.verTitulo = ev.target.checked; cambia({ sinMinis: true }); };
   $('fondo').onclick = ev => { const v = ev.target.dataset.v; if (!v) return; p.fondo = v; pintaFondo(); cambia(); };
@@ -806,6 +812,23 @@
   const numera = (b, k, varios) => { let n = b.querySelector('b'); if (k >= 0 && varios) { if (!n) { n = document.createElement('b'); b.append(n); } n.textContent = k + 1; } else if (n) n.remove(); };
 
   const minis = {}, pendientes = new Set();
+  /* Combinaciones listas: estilos, letra, efectos y transiciones que van bien juntos. Lo de la persona queda guardado. */
+  const minisCo = {};
+  for (const x of LT.combos) minisCo[x.id] = muestra($('tira-combos'), x.nombre, 232, () => {
+    const b = minisCo[x.id].b, antes = b.getBoundingClientRect().top;
+    recuerdaLoMio();
+    Object.assign(p, { unico: false, juntos: true, modoEfectos: 'juntos', caso: '', color: x.color, pal: { ...x.pal } });
+    for (const k of ['estilos', 'letras', 'efectos', 'entran', 'salen', 'mueven']) p[k] = x[k].slice();
+    refresca();
+    $('p-estilos').scrollTop += b.getBoundingClientRect().top - antes;      // aparece «Volver a lo que tenía» arriba: la fila no se mueve del dedo
+    ensaya();
+  });
+  const pintaCombo = x => {
+    const { cv } = minisCo[x.id], f = LT.formatos['1:1'], { lineas, q } = paraMinis, tres = lineas.slice(-3).map((l, k) => ({ ...l, t: k * 3 })), z = { ...q, ...x, lineas: tres, juntos: true, fondo: 'color', tamano: 1.15, verTitulo: false, efectos: x.efectos.filter(id => LT.efectos[id].clase !== 'camara' && !/^c(difumina|franja|tinta|negro|luz)$/.test(id)), entran: [], salen: [], mueven: [] };
+    pendientes.delete('c:' + x.id);
+    LT.cuadro(cv.getContext('2d'), cv, { ...f, S: cv.width / f.W, t: tres.length * 3 - 0.6, p: z, listo: LT.preparar(z, 0, tres.length * 3 + 1), version: 'c' + mini + x.id, total: 60 });
+    LT.pideFuentes(LT.fuentesDe(z)).then(nueva => { if (nueva) llegoFuente(); });
+  };
   let minisPendientes = true;
   const modoEstilos = () => (p.unico ? 'uno' : p.estilos.length === LT.ordenEstilos.length ? 'todos' : 'varios');
   for (const [grupo, ids] of LT.gruposEstilo) {
@@ -824,6 +847,8 @@
     pulsa($('juntos'), p.juntos ? 'si' : 'no');
     $('cada').hidden = p.estilos.length < 2 || p.juntos;
     pulsa($('cada'), p.cada);
+    const igual = (a, b) => a.length === b.length && a.every((x, k) => x === b[k]);
+    LT.combos.forEach(x => minisCo[x.id].b.setAttribute('aria-pressed', p.juntos && igual(p.estilos, x.estilos) && igual(p.efectos, x.efectos) && igual(p.entran, x.entran)));
     LT.ordenEstilos.forEach(id => { const k = p.estilos.indexOf(id); minis[id].b.setAttribute('aria-pressed', k >= 0); numera(minis[id].b, k, p.estilos.length > 1); });
     if (!p.estilos.includes(activo)) activo = p.estilos[p.estilos.length - 1];
     pintaColores();
@@ -886,7 +911,7 @@
     con.forEach((l, j) => { if (l.t + p.desfase <= t + 0.05) k = j; });
     const lineas = (con.length ? con.slice(Math.max(0, k - 3), k + 1) : [{ texto: p.titulo || 'Tu canción' }]).map((l, j) => ({ texto: l.texto, t: j * 3 }));
     mini++;
-    paraMinis = { lineas, q: { ...p, lineas, desfase: 0, inicio: 0, efectos: [], segun: '', entrada: '', tamano: Math.min(1.3, p.tamano * 1.12), cada: 1 } };
+    paraMinis = { lineas, q: { ...p, lineas, desfase: 0, inicio: 0, efectos: [], segun: '', entran: [], salen: [], mueven: [], tamano: Math.min(1.3, p.tamano * 1.12), cada: 1 } };
   };
   const pintaMini = id => {
     if (!paraMinis) preparaMinis();
@@ -898,26 +923,27 @@
   };
   /* Unas pocas por cuadro, para que tocar un botón nunca se sienta trabado. */
   const avanzaMinis = () => {
-    if (minisPendientes) { minisPendientes = false; preparaMinis(); LT.ordenEstilos.forEach(id => pendientes.add(id)); }
+    if (minisPendientes) { minisPendientes = false; preparaMinis(); LT.ordenEstilos.forEach(id => pendientes.add(id)); LT.combos.forEach(x => pendientes.add('c:' + x.id)); }
     if (!pendientes.size) return;
     const hasta = performance.now() + 9;
+    for (const x of LT.combos) { if (!pendientes.has('c:' + x.id) || !aLaVista.has(minisCo[x.id].b)) continue; pintaCombo(x); if (performance.now() > hasta) return; }
     for (const id of LT.ordenEstilos) { if (!pendientes.has(id) || !aLaVista.has(minis[id].b)) continue; pintaMini(id); if (performance.now() > hasta) break; }
   };
 
   /* Una combinación al azar, para descubrir lo que hay. Lo de la persona queda guardado. */
   let antesDeSorpresa = null;
-  const COSAS = ['estilos', 'unico', 'juntos', 'pal', 'letras', 'caso', 'efectos', 'modoEfectos', 'entrada', 'color', 'fondo'];
+  const COSAS = ['estilos', 'unico', 'juntos', 'pal', 'letras', 'caso', 'efectos', 'modoEfectos', 'entran', 'salen', 'mueven', 'color', 'fondo'];
+  const recuerdaLoMio = () => { if (!antesDeSorpresa) antesDeSorpresa = JSON.parse(JSON.stringify(Object.fromEntries(COSAS.map(k => [k, p[k]])))); $('volver-mio').hidden = false; };
   const refresca = () => { activo = p.estilos[0]; pintaEstilos(); pintaFuentes(); pintaEfectos(); cambia(); };
   $('sorpresa').onclick = () => {
     const uno = l => l[Math.floor(Math.random() * l.length)], baraja = l => l.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]), suerte = x => Math.random() < x;
-    if (!antesDeSorpresa) antesDeSorpresa = JSON.parse(JSON.stringify(Object.fromEntries(COSAS.map(k => [k, p[k]]))));
+    recuerdaLoMio();
     const grupos = Object.fromEntries(LT.gruposEfecto);
     p.estilos = baraja([...new Set([...LT.gruposEstilo.map(x => uno(x[1])), ...baraja(LT.ordenEstilos).slice(0, 3)])]);
     p.pal = Object.fromEntries(LT.ordenEstilos.map(id => [id, Math.floor(Math.random() * LT.estilos[id].paletas.length)]));
     p.letras = suerte(0.55) ? [] : baraja(LT.letras.map(x => x.id)).slice(0, 4);
-    p.efectos = [uno(grupos['Con la música']), uno(grupos['Cae y flota']), ...(suerte(0.45) ? [uno(grupos.Luces)] : []), ...(suerte(0.35) ? [uno(grupos['Cámara y pantalla'])] : [])];
-    Object.assign(p, { unico: false, juntos: true, modoEfectos: 'juntos', caso: '', entrada: suerte(0.5) ? '' : uno([...Object.keys(LT.entradas), 'varias']), color: Math.floor(Math.random() * LT.colores.length) });
-    $('volver-mio').hidden = false;
+    p.efectos = [uno(grupos['Con la música']), uno(grupos['Cae y flota']), ...(suerte(0.5) ? [uno(grupos['Cambio de pantalla'])] : []), ...(suerte(0.45) ? [uno(grupos.Luces)] : []), ...(suerte(0.35) ? [uno(grupos['Cámara y pantalla'])] : [])];
+    Object.assign(p, { unico: false, juntos: true, modoEfectos: 'juntos', caso: '', entran: suerte(0.35) ? [] : baraja(Object.keys(LT.entradas)).slice(0, 4), salen: suerte(0.35) ? [] : baraja(Object.keys(LT.salidas)).slice(0, 4), mueven: suerte(0.55) ? [] : [uno(Object.keys(LT.movimientos))], color: Math.floor(Math.random() * LT.colores.length) });
     refresca();
     ensaya();
   };
@@ -1001,15 +1027,26 @@
   $('ajusta').onchange = ev => { p.ajusta = ev.target.checked; cambia(); };
 
   /* ---------- Efectos ---------- */
-  const minisEf = {}, minisEn = {};
+  const minisEf = {};
   for (const [grupo, ids] of LT.gruposEfecto) {
     titulillo($('rejilla-efectos'), grupo);
     for (const id of ids) minisEf[id] = muestra($('rejilla-efectos'), LT.efectos[id].nombre, 200, () => { p.efectos = p.efectos.includes(id) ? p.efectos.filter(x => x !== id) : [...p.efectos, id]; pintaEfectos(); cambia({ sinMinis: true }); ensaya(); });
   }
-  for (const [id, x] of [['', { nombre: 'La de cada estilo' }], ['varias', { nombre: 'Variadas' }], ...Object.entries(LT.entradas)]) minisEn[id] = muestra($('rejilla-entrada'), x.nombre, 200, () => { p.entrada = id; pintaEfectos(); cambia({ sinMinis: true }); ensaya(); });
+  /* Entrada, salida y movimiento de cada línea: ninguna, una, varias (se turnan) o todas. */
+  const ANIMA = [['entran', LT.entradas, 'La de cada estilo', 'Todas'], ['salen', LT.salidas, 'La de siempre', 'Todas'], ['mueven', LT.movimientos, 'Quieta', 'Todos']], minisAn = {};
+  for (const [campo, tabla, nada, todas] of ANIMA) {
+    const ids = Object.keys(tabla), m = minisAn[campo] = {};
+    for (const [id, nombre] of [['', nada], ['todas', todas], ...ids.map(id => [id, tabla[id].nombre])]) m[id] = muestra($('tira-' + campo), nombre, 200, () => {
+      const l = p[campo], todo = l.length === ids.length;
+      p[campo] = id === '' ? [] : id === 'todas' ? (todo ? [] : ids.slice()) : todo ? [id] : l.includes(id) ? l.filter(x => x !== id) : [...l, id];
+      pintaEfectos();
+      cambia({ sinMinis: true });
+      ensaya();
+    });
+  }
   const pintaEfectos = () => {
     LT.ordenEfectos.forEach(id => minisEf[id].b.setAttribute('aria-pressed', p.efectos.includes(id)));
-    for (const id in minisEn) minisEn[id].b.setAttribute('aria-pressed', p.entrada === id);
+    for (const [campo, tabla] of ANIMA) { const l = p[campo], todo = l.length === Object.keys(tabla).length; for (const id in minisAn[campo]) { const { b } = minisAn[campo][id], k = l.indexOf(id); b.setAttribute('aria-pressed', id === '' ? !l.length : id === 'todas' ? todo : !todo && k >= 0); numera(b, todo ? -1 : k, l.length > 1); } }
     $('ef-modo').hidden = p.efectos.length < 2;
     pulsa($('ef-modo'), p.modoEfectos);
     $('fuerza').value = p.fuerza;
@@ -1027,7 +1064,7 @@
       const { b, cv } = minisEf[id];
       if (!aLaVista.has(b)) return;
       const g = cv.getContext('2d'), S = cv.width / W, efe = LT.efectos[id], tt = t + j * 0.37, s = tt % 1.9, n = Math.floor(tt / 1.9);
-      const e = { W, H: W, S, t: tt + 4, nivel: 0, texto: 'la la la', mini: true, golpes: [{ s, n }, { s: s + 1.9, n: n - 1 }] };
+      const e = { W, H: W, S, t: tt + 4, nivel: 0, texto: 'la la la', mini: true, golpes: [{ s, n }, { s: s + 1.9, n: n - 1 }], corte: { s, falta: 1.9 - s, n } };
       base(g, S, j);
       const dibuja = () => { if (!efe.dibuja) return; g.save(); efe.dibuja(g, e, p.fuerza, cv); g.restore(); };
       if (efe.clase === 'detras') dibuja();
@@ -1037,19 +1074,24 @@
       g.restore();
       if (efe.clase !== 'detras') dibuja();
     });
-    const ids = Object.keys(LT.entradas);
-    Object.keys(minisEn).forEach((id, j) => {
-      const { b, cv } = minisEn[id];
-      if (!aLaVista.has(b)) return;
-      const g = cv.getContext('2d'), tt = t + j * 0.31, s = tt % 1.8, n = Math.floor(tt / 1.8), q = LT.entradas[id === 'varias' ? ids[n % ids.length] : id];
-      base(g, cv.width / W, j + 1);
-      g.save();
-      g.translate(W / 2, W / 2);
-      if (q && s < 1.2) q.mueve(g, s, n % 2 ? 1 : -1, { w: 70 * U, h: 30 * U, W, H: W, x: W / 2, y: W / 2 });
-      g.translate(-W / 2, -W / 2);
-      lala(g);
-      g.restore();
-    });
+    // una tarjetita que entra, se va o se mueve
+    const tarjetita = g => { g.fillStyle = '#fff'; LT.caja(g, -36 * U, -21 * U, 72 * U, 42 * U, 5 * U); g.fill(); g.fillStyle = '#16151c'; g.font = LT.tipo(24 * U, 'titan'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('la la', 0, 1.5 * U); };
+    for (const [campo, tabla] of ANIMA) {
+      const ids = Object.keys(tabla);
+      Object.keys(minisAn[campo]).forEach((id, j) => {
+        const { b, cv } = minisAn[campo][id];
+        if (!aLaVista.has(b)) return;
+        const g = cv.getContext('2d'), S = cv.width / W, saliendo = campo === 'salen', mueve = campo === 'mueven', dura = mueve ? 2.6 : saliendo ? 2.3 : 1.9, tt = t + j * 0.31, s = tt % dura, n = Math.floor(tt / dura), q = tabla[id === 'todas' ? ids[n % ids.length] : id];
+        const m = { w: 72 * U, h: 42 * U, W, H: W, x: W / 2, y: W / 2, esc: S, lado: n % 2 ? 1 : -1, n: n % 50, s, dur: 2.2 };
+        base(g, S, j + 1);
+        g.save();
+        g.translate(W / 2, W / 2);
+        if (mueve) { const v = q ? q.da({ nivel: 0 }, tt, 1, m) : {}; g.translate((v.x || 0) * 2, (v.y || 0) * 2.4); g.rotate((v.g || 0) * 1.6); g.transform(v.zx == null ? 1 : v.zx, v.sesgo || 0, 0, v.zy == null ? 1 : v.zy, 0, 0); tarjetita(g); } else if (saliendo) {
+          if (q) { if (s < 0.7) tarjetita(g); else LT.conTransicion(g, q, s - 0.7, m, tarjetita, true); } else { const k = LT.sale((s - 0.7) / 0.35); g.globalAlpha = s < 0.7 ? 1 : 1 - k; const z = s < 0.7 ? 1 : 1 - 0.12 * k; g.scale(z, z); if (g.globalAlpha > 0.01) tarjetita(g); }
+        } else LT.conTransicion(g, q, s, m, tarjetita);
+        g.restore();
+      });
+    }
   };
 
   /* ---------- Grabar ---------- */
@@ -1143,7 +1185,7 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = h.dataset.corto || h.textContent;
-      if (h.id === 'rotulo-entrada') b.id = 'ir-entrada';
+      if (h.closest('#zona-entrada')) b.dataset.ir = 'anima';
       b.onclick = () => hoja.scrollTo({ top: hoja.scrollTop + donde(h) - 4, behavior: quieto.matches ? 'auto' : 'smooth' });
       caja.append(b);
       return [h, b];
@@ -1253,7 +1295,10 @@
       }
       delete p.letra;
       p.letras = (p.letras || []).filter(id => LT.letras.some(x => x.id === id));
-      if (!LT.entradas[p.entrada] && p.entrada !== 'varias') p.entrada = '';
+      // antes se elegía una sola entrada; ahora pueden ser varias, y también salidas y movimientos
+      if (p.entrada) p.entran = p.entrada === 'varias' ? Object.keys(LT.entradas) : [p.entrada];
+      delete p.entrada;
+      for (const [campo, tabla] of ANIMA) p[campo] = (Array.isArray(p[campo]) ? p[campo] : []).filter(x => tabla[x]);
       p.estilos = p.estilos.filter(x => LT.estilos[x]);
       if (!p.estilos.length) p.estilos = LT.estilosMezcla.slice();
       p.efectos = p.efectos.filter(x => LT.efectos[x]);

@@ -125,10 +125,14 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .saltos button[aria-current=true]{background:var(--tinta);color:var(--mesa)}
 .tira{display:flex;gap:10px;overflow-x:auto;margin:0 -16px -4px;padding:7px 16px 10px;scrollbar-width:thin}
 .tira .mini{flex:0 0 98px}
+.tira.doble{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:98px;gap:12px 10px}
+#zona-entrada .titulillo:not(:first-child){margin-top:10px}
 .renglon{display:flex;align-items:center;gap:8px}
 .renglon .b{flex:none;padding:0 13px}
 .renglon label{flex:none;margin-left:4px}
 .renglon input[type=range]{flex:1 1 60px}
+#zona-borroso label,#zona-oscuro label{margin:0;width:84px}
+#zona-combos .tira{padding-bottom:4px}
 .zona-colores{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;padding:2px 0 6px}
 .fuentes{display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:8px}
 .fuentes button{position:relative;min-height:68px;padding:6px 12px;border-radius:9px;background:var(--relleno);display:flex;flex-direction:column;justify-content:center;gap:3px;text-align:left;font-size:13px;overflow:hidden}
@@ -217,7 +221,7 @@ details textarea{margin-bottom:8px}
   .tiempo{font-size:15px}
   [role=tabpanel]{padding:22px 22px 32px;gap:20px}
   .saltos{flex-wrap:wrap;margin:0 -22px -10px;padding:16px 22px 10px}
-  .tira{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:12px 10px;overflow:visible;margin:0;padding:4px 0 6px}
+  .tira,.tira.doble{display:grid;grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:12px 10px;overflow:visible;margin:0;padding:4px 0 6px}
   .tiras button{font-size:clamp(12.5px,1.5vw,15px)}
   .paleta{grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(auto-fill,44px);grid-auto-rows:44px;max-height:244px;overflow:hidden auto;margin:0;padding:2px 0}
 }

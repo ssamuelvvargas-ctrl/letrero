@@ -1,5 +1,5 @@
 'use strict';
-/* Letrero: más estilos. Pantallas, celular y letras sueltas. Al final, los grupos y el orden de todos. */
+/* Letrero: más estilos. Pantallas, celular y letras sueltas. */
 (() => {
   const LT = Letrero;
   const { U, lim, mezcla, sale, rebote, suave, azar, elige, caja, estrella, degradado, pieza, pon, tipo, sombra, sinSombra } = LT;
@@ -19,6 +19,8 @@
     }
     c.restore();
   };
+
+  Object.assign(LT.piezas, { quien, cara, tecleado });
 
   /* ================= Editor de código ================= */
   const acomodaCodigo = (c, e, l) => {

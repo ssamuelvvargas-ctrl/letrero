@@ -68,8 +68,20 @@ const Letrero = window.Letrero = {};
   ];
   /* Tipos de letra que la persona puede poner en cualquier estilo, por grupos.
      id | familia | peso | nombre | ajuste de tamaño, para que todos se vean parejos | repuesto */
-  LT.gruposLetra = [['mano', 'A mano'], ['cursiva', 'Cursivas'], ['gruesa', 'Gruesas'], ['clasica', 'Elegantes'], ['digital', 'Retro y digitales'], ['efecto', 'Con efecto'], ['propia', 'Tuyas']];
+  LT.gruposLetra = [['lectura', 'Fáciles de leer'], ['mano', 'A mano'], ['cursiva', 'Cursivas'], ['gruesa', 'Gruesas'], ['clasica', 'Elegantes'], ['digital', 'Retro y digitales'], ['efecto', 'Con efecto'], ['propia', 'Tuyas']];
   const MANO = '"Comic Sans MS", cursive', TABLA = {
+    lectura: `clara|Atkinson Hyperlegible|700|Clara|1
+      amable|Nunito|900|Amable|1
+      firme|Rubik|700|Firme|.98
+      senales|Signika|700|Señales|1.04
+      ligera|Quicksand|700|Ligera|1
+      suave|Comfortaa|700|Suave|.94
+      globito|Baloo 2|700|Globito|1.1
+      angosta|Oswald|600|Angosta|1
+      fuerte|Archivo Black|400|Fuerte|.94
+      tarea|Patrick Hand|400|Tarea|1.12
+      rotulador|Kalam|700|Rotulador|1.02
+      lectura|Lora|700|De libro|1.04`,
     mano: `gochi|Gochi Hand|400|A mano|1
       marcador|Permanent Marker|400|Marcador|.92
       caveat|Caveat|700|Cursiva suelta|1
@@ -136,7 +148,7 @@ const Letrero = window.Letrero = {};
   LT.letras = [];
   for (const [grupo, tabla] of Object.entries(TABLA)) for (const fila of tabla.split('\n')) {
     const [id, familia, peso, nombre, ajuste] = fila.trim().split('|');
-    if (!F[id]) F[id] = `"${familia}", ${grupo === 'mano' || grupo === 'cursiva' ? MANO : grupo === 'clasica' ? 'Georgia, serif' : grupo === 'digital' ? 'Consolas, monospace' : '"Arial Black", sans-serif'}`;
+    if (!F[id]) F[id] = `"${familia}", ${grupo === 'mano' || grupo === 'cursiva' ? MANO : grupo === 'clasica' || id === 'lectura' ? 'Georgia, serif' : grupo === 'lectura' ? 'system-ui, sans-serif' : grupo === 'digital' ? 'Consolas, monospace' : '"Arial Black", sans-serif'}`;
     if (+ajuste !== 1) AJUSTE[id] = +ajuste;
     LT.letras.push({ id, familia, peso: +peso, nombre, grupo });
   }

@@ -11,7 +11,7 @@
     inicio: 0, dura: 30, desfase: 0,
     estilos: LT.estilosMezcla.slice(), cada: 4, unico: false, juntos: true,
     efectos: ['barras', 'polvo'], modoEfectos: 'juntos', fuerza: 1,
-    pal: {}, letras: [], caso: '', entrada: '', tamano: 1, lugar: 'libre', fondo: 'estilo', color: 0,
+    pal: {}, letras: [], caso: '', entran: [], salen: [], mueven: [], tamano: 1, lugar: 'libre', fondo: 'estilo', color: 0, borroso: 0, oscuro: 0,
     verTitulo: true, firma: '', segun: 'todo', ajusta: true,
     formato: '9:16', calidad: 720
   });
@@ -65,7 +65,10 @@
       l.id0 = l.id;
       if (ajusta && p.letras.length && LT.enMayusculas(l.texto) && LT.sinMayusculas(letra('', 0, l.n).fam)) l.texto = LT.aFrase(l.texto, p.artista);
     });
-    return { lineas: r, tramos, letra, escenas: LT.ponTemas(r, p.segun) };
+    // en qué líneas cambia la pantalla: no en todas, para que no canse
+    const cortes = [];
+    r.forEach((l, k) => { if (k && l.t - (cortes.length ? cortes[cortes.length - 1] : -9) >= 3.5) cortes.push(l.t); });
+    return { lineas: r, tramos, letra, cortes, escenas: LT.ponTemas(r, p.segun) };
   };
 
   /* La línea que suena en el segundo t (la última que ya empezó). */
@@ -137,6 +140,9 @@
     for (let j = ahora; j >= 0 && t - lineas[j].t < 3.2; j--) golpes.push({ s: Math.max(0, t - lineas[j].t), n: lineas[j].n + 2 });
     base.golpes = golpes;
     base.texto = lineas[ahora].texto;
+    let q = -1;
+    while (q < listo.cortes.length - 1 && listo.cortes[q + 1] <= t + 1e-4) q++;
+    base.corte = { s: q < 0 ? 99 : t - listo.cortes[q], falta: q + 1 < listo.cortes.length ? listo.cortes[q + 1] - t : 99, n: q + 1 };
     const usa = activos(p, lineas[ahora].n), z = p.fuerza;
 
     // cámara
