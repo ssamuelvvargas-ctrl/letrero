@@ -17,7 +17,7 @@
   /* Cuánto suena la banda k de n: la de verdad con tu archivo, una parecida si no. */
   const banda = (e, k, n) => {
     if (e.espectro) return e.espectro[Math.floor(k / n * e.espectro.length)];
-    const g = e.golpes[0], golpe = g ? Math.exp(-g.s * 3) : 0, t = e.t;
+    const g = e.compas || e.golpes[0], golpe = g ? Math.exp(-g.s * (e.compas ? 4.5 : 3)) * (e.compas ? e.compas.f * 1.5 : 1) : 0, t = e.t;
     return lim(0.14 + 0.6 * Math.abs(Math.sin(t * (1.6 + azar(k, 201) * 2.4) + azar(k, 202) * 9) * Math.sin(t * (0.8 + azar(k, 203)) + k)) + 0.32 * golpe * azar(k, 204));
   };
 
@@ -233,7 +233,7 @@
     nombre: 'Ondas de choque', clase: 'detras',
     dibuja(c, e, z) {
       const { W, H } = e, R = Math.hypot(W, H) * 0.56;
-      for (const g of e.golpes) for (let j = 0; j < 3; j++) {
+      for (const g of e.pulsos || e.golpes) for (let j = 0; j < 3; j++) {
         const s = g.s - j * 0.16; if (s < 0 || s > 1.5) continue;
         const k = sale(s / 1.5);
         c.strokeStyle = j ? 'rgba(255,255,255,.6)' : '#fff'; c.globalAlpha = (1 - s / 1.5) * 0.8 * Math.min(1.2, z); c.lineWidth = (2.6 - j * 0.7) * U * (1 - k * 0.6);

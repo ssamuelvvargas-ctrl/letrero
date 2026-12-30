@@ -10,7 +10,10 @@ La letra de tus canciones en ventanas, notas adhesivas, terminal, neón y más. 
 4. **Transiciones:** 30 formas de entrar y 24 de salir (difuminado, fundido, disuelve, se quema…), 11 movimientos y 14 cambios de pantalla.
 5. **Dibujos según la letra:** si una línea dice «amanecer», sale su emoji y un amanecer detrás; si dice «lluvia», llueve. Se pueden cambiar o quitar línea por línea.
 6. **Fondo:** un color, una imagen o un video, que se puede difuminar u oscurecer, con la letra en el centro o en cualquier lugar.
-7. **Grabar:** video vertical, cuadrado u horizontal, desde el minuto que quieras.
+7. **Con la mano:** toca una tarjeta en la pantalla para moverla, agrandarla, girarla o cambiarle el diseño.
+8. **Con la música:** la página encuentra el ritmo de tu archivo (con YouTube o Spotify se marca tocando) y las tarjetas, el fondo y los efectos lo siguen. La línea que suena va adelante y el coro sale más grande y con otro color.
+9. **Grabar:** video vertical, cuadrado u horizontal. El pedazo se elige arrastrando las dos pestañas de la línea de tiempo. Donde el navegador lo permite, se arma cuadro por cuadro, sin tirones.
+10. **Seguir en otro equipo:** un link lleva la letra, los estilos y los cambios.
 
 La letra se arregla sola para que se lea: separa las frases que vienen pegadas en los subtítulos, quita las marcas ♪, baja las mayúsculas corridas, parte las líneas largas y agranda lo que quedaría muy chico.
 
@@ -18,7 +21,7 @@ El video sale con sonido solo si usas tu propio archivo. Con YouTube, la letra s
 
 ## Qué datos usa
 
-Tus canciones y videos no salen de tu equipo. La página solo se conecta a YouTube, a LRCLIB para las letras, y a MusicBrainz y Cover Art Archive para las carátulas.
+Tus canciones y videos no salen de tu equipo. El link para seguir en otro equipo guarda todo después del `#`, así que no pasa por ningún servidor. La página solo se conecta a YouTube, a LRCLIB para las letras, y a MusicBrainz y Cover Art Archive para las carátulas.
 
 ## Archivos
 

@@ -286,16 +286,18 @@
 
   /* ================= Cómo se mueve mientras se canta ================= */
   /* Devuelve corrimiento, giro y escala. `l.s` son los segundos desde que empezó la línea. */
-  const pulso = (e, t) => (e.nivel > 0 ? e.nivel : Math.exp(-((t * 1.85) % 1) * 5));
+  const pulso = (e, t) => (e.compas ? Math.exp(-e.compas.s * 6) * e.compas.f : e.nivel > 0 ? e.nivel : Math.exp(-((t * 1.85) % 1) * 5));
+  /* Cuántos golpes van, con decimales: con esto el vaivén cae justo en el compás. */
+  const vuelta = e => e.compas.n + e.compas.va;
   LT.movimientos = {
     flota: { nombre: 'Flota', da: (e, t, n) => ({ x: Math.sin(t * 0.9 + n) * 0.9 * U, y: Math.sin(t * 1.35 + n * 2) * 1.5 * U, g: Math.sin(t * 0.75 + n) * 0.025 }) },
     late: { nombre: 'Late', da: (e, t) => { const z = 1 + 0.07 * pulso(e, t); return { zx: z, zy: z }; } },
-    mece: { nombre: 'Se mece', da: (e, t, n, m) => { const g = Math.sin(t * 2.1 + n) * 0.075; return { g, x: Math.sin(-g) * m.h * -0.5, y: 0 }; } },
+    mece: { nombre: 'Se mece', da: (e, t, n, m) => { const g = (e.compas ? Math.sin(vuelta(e) * Math.PI) : Math.sin(t * 2.1 + n)) * 0.075; return { g, x: Math.sin(-g) * m.h * -0.5, y: 0 }; } },
     respira: { nombre: 'Respira', da: (e, t, n) => { const z = 1 + 0.045 * Math.sin(t * 1.9 + n); return { zx: z, zy: z }; } },
-    brinca: { nombre: 'Brinca', da: (e, t, n) => { const k = Math.abs(Math.sin(t * 4.1 + n)); return { y: -k * 2.6 * U, zx: 1 + (1 - k) * 0.035, zy: 1 - (1 - k) * 0.045 }; } },
-    gelatina: { nombre: 'Gelatina', da: (e, t, n) => { const k = Math.sin(t * 7.5 + n) * 0.045; return { zx: 1 + k, zy: 1 - k }; } },
+    brinca: { nombre: 'Brinca', da: (e, t, n) => { const k = e.compas ? Math.abs(Math.sin(vuelta(e) * Math.PI)) : Math.abs(Math.sin(t * 4.1 + n)); return { y: -k * 2.6 * U, zx: 1 + (1 - k) * 0.035, zy: 1 - (1 - k) * 0.045 }; } },
+    gelatina: { nombre: 'Gelatina', da: (e, t, n) => { const k = e.compas ? Math.cos(e.compas.s * 21) * Math.exp(-e.compas.s * 4.2) * 0.085 * e.compas.f : Math.sin(t * 7.5 + n) * 0.045; return { zx: 1 + k, zy: 1 - k }; } },
     tiembla: { nombre: 'Tiembla', da: (e, t, n) => { const k = Math.floor(t * 22); return { x: (azar(n, k, 771) - 0.5) * 0.9 * U, y: (azar(n, k, 772) - 0.5) * 0.9 * U, g: (azar(n, k, 773) - 0.5) * 0.022 }; } },
-    ladea: { nombre: 'Se ladea', da: (e, t, n) => ({ g: Math.sin(t * 1.25 + n * 1.7) * 0.13 }) },
+    ladea: { nombre: 'Se ladea', da: (e, t, n) => ({ g: (e.compas ? Math.sin(vuelta(e) * Math.PI / 2 + n) : Math.sin(t * 1.25 + n * 1.7)) * 0.13 }) },
     tresd: { nombre: 'En 3D', da: (e, t, n) => { const a = Math.sin(t * 1.5 + n) * 0.75; return { zx: Math.cos(a), sesgo: Math.sin(a) * 0.13 }; } },
     crece: { nombre: 'Crece', da: (e, t, n, m) => { const z = 1 + 0.16 * lim(m.s / Math.max(1.2, m.dur)); return { zx: z, zy: z }; } },
     pasea: { nombre: 'Pasea', da: (e, t, n) => ({ x: Math.sin(t * 0.55 + n * 1.3) * 4.2 * U, y: Math.cos(t * 0.4 + n) * 1.2 * U }) }

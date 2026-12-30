@@ -8,13 +8,15 @@
   const TAU = Math.PI * 2, ef = LT.efectos;
   const FIESTA = ['#FF3B5C', '#FFC93C', '#21D19F', '#3D8BFF', '#B45CFF', '#FF8A3D'];
 
-  /* Cuánto está tapada la pantalla, de 0 a 1: sube en los últimos `antes` segundos y baja en los primeros `despues`. */
-  const paso = (e, antes, despues) => {
+  /* Cuánto está tapada la pantalla, de 0 a 1: sube en `antes` segundos y baja en `despues`.
+     Lo más tapado queda `adelanto` segundos antes de la línea, para que su letra se vea desde que empieza. */
+  const paso = (e, antes, despues, adelanto = 0.08) => {
     const q = e.corte;
     if (!q) return null;
-    if (q.falta < antes) return { u: 1 - q.falta / antes, v: (1 - q.falta / antes) * antes / (antes + despues), cierra: true, n: q.n + 1 };
-    if (q.s < despues) return { u: 1 - q.s / despues, v: (antes + q.s) / (antes + despues), cierra: false, n: q.n };
-    return null;
+    const viene = q.falta < antes + adelanto;
+    if (!viene && q.s > despues - adelanto) return null;
+    const x = viene ? adelanto - q.falta : q.s + adelanto;
+    return { u: x < 0 ? 1 + x / antes : Math.max(0, 1 - x / despues), v: (antes + x) / (antes + despues), cierra: x < 0, n: viene ? q.n + 1 : q.n };
   };
   /* Una copia de lo que ya está pintado, para volver a ponerlo deformado. */
   const copia = cv => { const k = Math.min(1, Math.sqrt(1.3e6 / (cv.width * cv.height))), q = hoja('pantalla', cv.width * k, cv.height * k); q.g.drawImage(cv, 0, 0, q.w, q.h); return q; };
@@ -23,12 +25,12 @@
   ef.cdifumina = { nombre: 'Difuminado', clase: 'final', dibuja(c, e, z) { const q = paso(e, 0.26, 0.55); if (q) LT.difuminaTodo(c, suave(q.u) * 4.6 * U * e.S * z); } };
   ef.czoom = { nombre: 'Zoom difuminado', clase: 'final', dibuja(c, e, z) { const q = paso(e, 0.22, 0.45); if (q) LT.zoomTodo(c, suave(q.u) * z); } };
   ef.clatigo = { nombre: 'Barrido de cámara', clase: 'final', dibuja(c, e, z) { const q = paso(e, 0.2, 0.36); if (q) LT.difuminaTodo(c, suave(q.u) * 30 * U * e.S * z, 0); } };
-  ef.cnegro = { nombre: 'Fundido a negro', clase: 'final', dibuja(c, e) { const q = paso(e, 0.32, 0.55); if (!q) return; c.fillStyle = `rgba(0,0,0,${suave(q.u).toFixed(3)})`; c.fillRect(0, 0, e.W, e.H); } };
-  ef.cblanco = { nombre: 'Fundido a color', clase: 'final', dibuja(c, e) { const q = paso(e, 0.32, 0.6); if (!q) return; c.globalAlpha = suave(q.u); c.fillStyle = FIESTA[q.n % 6]; c.fillRect(0, 0, e.W, e.H); } };
+  ef.cnegro = { nombre: 'Fundido a negro', clase: 'final', dibuja(c, e) { const q = paso(e, 0.32, 0.46, 0.17); if (!q) return; c.fillStyle = `rgba(0,0,0,${suave(q.u).toFixed(3)})`; c.fillRect(0, 0, e.W, e.H); } };
+  ef.cblanco = { nombre: 'Fundido a color', clase: 'final', dibuja(c, e) { const q = paso(e, 0.32, 0.46, 0.17); if (!q) return; c.globalAlpha = suave(q.u); c.fillStyle = FIESTA[q.n % 6]; c.fillRect(0, 0, e.W, e.H); } };
   ef.cfranja = {
     nombre: 'Franja de color', clase: 'final',
     dibuja(c, e) {
-      const q = paso(e, 0.3, 0.42); if (!q) return;
+      const q = paso(e, 0.32, 0.4, 0.16); if (!q) return;
       const { W, H } = e, d = q.n % 2 ? 1 : -1, s = H * 0.22, ancho = W * 1.25;
       c.save();
       if (d < 0) { c.translate(W, 0); c.scale(-1, 1); }
@@ -39,13 +41,13 @@
       c.restore();
     }
   };
-  ef.cpersiana = { nombre: 'Persianas', clase: 'final', dibuja(c, e) { const q = paso(e, 0.3, 0.45); if (!q) return; const N = 11, h = e.H / N; c.fillStyle = '#0B0B12'; for (let j = 0; j < N; j++) { const k = suave(lim(q.u * 1.35 - (q.cierra ? j : N - j) / N * 0.35)), a = h * k; if (a > 0.5) c.fillRect(0, j * h + (q.cierra ? 0 : h - a), e.W, a + 0.6); } } };
-  ef.ciris = { nombre: 'Círculo que cierra', clase: 'final', dibuja(c, e) { const q = paso(e, 0.32, 0.5); if (!q) return; const R = Math.hypot(e.W, e.H) * 0.54 * (1 - suave(q.u)); c.fillStyle = '#000'; c.beginPath(); c.rect(0, 0, e.W, e.H); c.arc(e.W / 2, e.H / 2, Math.max(0.1, R), 0, TAU, true); c.fill(); if (R > U) { c.strokeStyle = FIESTA[q.n % 6]; c.lineWidth = 1.2 * U; c.beginPath(); c.arc(e.W / 2, e.H / 2, R, 0, TAU); c.stroke(); } } };
+  ef.cpersiana = { nombre: 'Persianas', clase: 'final', dibuja(c, e) { const q = paso(e, 0.3, 0.42, 0.18); if (!q) return; const N = 11, h = e.H / N; c.fillStyle = '#0B0B12'; for (let j = 0; j < N; j++) { const k = suave(lim(q.u * 1.35 - (q.cierra ? j : N - j) / N * 0.35)), a = h * k; if (a > 0.5) c.fillRect(0, j * h + (q.cierra ? 0 : h - a), e.W, a + 0.6); } } };
+  ef.ciris = { nombre: 'Círculo que cierra', clase: 'final', dibuja(c, e) { const q = paso(e, 0.32, 0.46, 0.17); if (!q) return; const R = Math.hypot(e.W, e.H) * 0.54 * (1 - suave(q.u)); c.fillStyle = '#000'; c.beginPath(); c.rect(0, 0, e.W, e.H); c.arc(e.W / 2, e.H / 2, Math.max(0.1, R), 0, TAU, true); c.fill(); if (R > U) { c.strokeStyle = FIESTA[q.n % 6]; c.lineWidth = 1.2 * U; c.beginPath(); c.arc(e.W / 2, e.H / 2, R, 0, TAU); c.stroke(); } } };
   ef.ctinta = {
     nombre: 'Mancha de color', clase: 'final',
     dibuja(c, e) {
-      const q = paso(e, 0.36, 0.5); if (!q) return;
-      const { W, H } = e, k = suave(q.u), R = Math.max(W, H) * 0.42;
+      const q = paso(e, 0.36, 0.42, 0.22); if (!q) return;
+      const { W, H } = e, k = suave(q.u), R = Math.max(W, H) * 0.27;
       c.fillStyle = FIESTA[(q.n * 5 + 3) % 6];
       c.beginPath();
       for (let j = 0; j < 22; j++) { const x = (((j * 0.7548776 + 0.13 * q.n) % 1) * 1.1 - 0.05) * W, y = (((j * 0.5698403 + 0.29 * q.n) % 1) * 1.1 - 0.05) * H, r = R * lim(k * 1.4 - azar(j, q.n, 801) * 0.4) * (0.72 + azar(j, q.n, 802) * 0.45); if (r > 0.5) { c.moveTo(x + r, y); c.arc(x, y, r, 0, TAU); } }
@@ -56,7 +58,7 @@
   ef.cojos = {
     nombre: 'Abrir los ojos', clase: 'final',
     dibuja(c, e, z) {
-      const q = paso(e, 0.3, 0.75); if (!q) return;
+      const q = paso(e, 0.3, 0.62, 0.18); if (!q) return;
       const { W, H } = e, k = suave(q.u), y = H * 0.5 * k, panza = H * 0.34 * (1 - k * k);
       LT.difuminaTodo(c, k * 3 * U * e.S * z);
       c.fillStyle = '#05050A';
@@ -66,7 +68,7 @@
   ef.ccuadros = {
     nombre: 'Tablero', clase: 'final',
     dibuja(c, e) {
-      const q = paso(e, 0.36, 0.5); if (!q) return;
+      const q = paso(e, 0.36, 0.44, 0.2); if (!q) return;
       const { W, H } = e, cols = W > H ? 12 : 7, a = W / cols, fils = Math.ceil(H / a);
       for (const tono of [0, 1]) { c.fillStyle = tono ? '#14141C' : FIESTA[(q.n + 1) % 6]; c.beginPath(); for (let y = 0; y < fils; y++) for (let x = 0; x < cols; x++) { if ((x + y) % 2 !== tono) continue; const d = (x / cols + y / fils) / 2, k = suave(lim(q.u * 1.6 - (q.cierra ? d : 1 - d) * 0.6)), l = (a + 1) * k; if (l > 0.5) c.rect((x + 0.5) * a - l / 2, (y + 0.5) * a - l / 2, l, l); } c.fill(); }
     }
@@ -74,7 +76,7 @@
   ef.ctelon = {
     nombre: 'Telón', clase: 'final',
     dibuja(c, e) {
-      const q = paso(e, 0.45, 0.65); if (!q) return;
+      const q = paso(e, 0.45, 0.52, 0.2); if (!q) return;
       const { W, H } = e, k = suave(q.u), N = 7, an = W / 2 * k + 2 * U;
       for (const d of [0, 1]) {
         c.save(); if (d) { c.translate(W, 0); c.scale(-1, 1); }
@@ -210,7 +212,7 @@
   ef.marconeon = {
     nombre: 'Marco de neón', clase: 'encima',
     dibuja(c, e, z) {
-      const { W, H, t } = e, m = 2.6 * U, w = W - 2 * m, h = H - 2 * m, total = 2 * (w + h), g = e.golpes[0], b = 0.75 + 0.25 * Math.sin(t * 2.4) + (g ? Math.exp(-g.s * 4) * 0.4 : 0);
+      const { W, H, t } = e, m = 2.6 * U, w = W - 2 * m, h = H - 2 * m, total = 2 * (w + h), g = e.golpes[0], b = 0.75 + 0.25 * Math.sin(t * 2.4) + (e.compas ? Math.exp(-e.compas.s * 5) * 0.55 * e.compas.f : g ? Math.exp(-g.s * 4) * 0.4 : 0);
       c.save(); c.globalCompositeOperation = 'lighter'; c.lineJoin = 'round';
       const d = c.createLinearGradient(0, 0, W, H), f = (t * 0.11) % 1; for (let k = 0; k <= 6; k++) d.addColorStop(k / 6, `hsl(${Math.round(((k / 6 + f) % 1) * 360)},100%,60%)`);
       c.strokeStyle = d;

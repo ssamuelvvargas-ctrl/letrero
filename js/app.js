@@ -42,7 +42,7 @@
     const clave = conYt() ? (p.ytMismo === musica.id ? musica.id : '') : musica instanceof LT.Archivo && !musica.deMuestra && p.nombreMismo ? 'archivo:' + p.nombreMismo : '';
     if (!clave || cambiando || esMuestra || !p.lineas.some(l => l.t != null)) return;
     const v = cuadradas(), ids = Object.keys(v).sort((a, b) => v[a].cuando - v[b].cuando);
-    v[clave] = { titulo: p.titulo, artista: p.artista, lineas: p.lineas, desfase: p.desfase, cuando: Date.now() };
+    v[clave] = { titulo: p.titulo, artista: p.artista, lineas: p.lineas, desfase: p.desfase, pulso: p.pulso, cuando: Date.now() };
     while (ids.length > 40) delete v[ids.shift()];
     try { localStorage.setItem('letrero:videos', JSON.stringify(v)); } catch { /* sin espacio */ }
   };
@@ -51,7 +51,8 @@
     const s = cuadradas()[clave];
     if (!s || (letraSuelta && p.lineas.length)) return false;
     esMuestra = letraSuelta = cambiando = false;
-    Object.assign(p, { titulo: s.titulo, artista: s.artista, lineas: LT.arreglaLetra(s.lineas, s.artista).lineas, desfase: s.desfase, inicio: 0 });
+    Object.assign(p, { titulo: s.titulo, artista: s.artista, lineas: LT.arreglaLetra(s.lineas, s.artista).lineas, desfase: s.desfase, inicio: 0, pulso: s.pulso || null });
+    olvidaPasos();
     $('titulo').value = p.titulo;
     $('artista').value = p.artista;
     $('q-letra').value = [p.titulo, p.artista].filter(Boolean).join(' ');
@@ -75,8 +76,55 @@
     sucio = true;
     if (!o.sinMarcas) marcas();
     if (!o.sinMinis) minisPendientes = true;
+    anota(o.corrido);
     LT.pideFuentes(LT.fuentesDe(p)).then(nueva => { if (nueva) llegoFuente(); });
     guarda();
+  };
+  /* ---------- Deshacer y rehacer ---------- */
+  let ultimo = '', cuandoUlt = 0, corridoUlt = '', viajando = false;
+  const atras = [], adelante = [];
+  const pintaPasos = () => { $('atras').hidden = !atras.length; $('adelante').hidden = !adelante.length; };
+  /* Guarda cómo estaba antes de cada cambio. Lo que se mueve de corrido, como una barra, cuenta como un solo cambio. */
+  const anota = corrido => {
+    if (!listo || viajando) return;
+    const ya = JSON.stringify(p), t = performance.now();
+    if (ya === ultimo) return;
+    if (ultimo && !(corrido && corrido === corridoUlt && t - cuandoUlt < 1500 && atras.length)) { atras.push(ultimo); if (atras.length > 60) atras.shift(); }
+    ultimo = ya;
+    cuandoUlt = t;
+    corridoUlt = corrido;
+    adelante.length = 0;
+    pintaPasos();
+  };
+  const olvidaPasos = () => { atras.length = adelante.length = 0; ultimo = JSON.stringify(p); pintaPasos(); };
+  const viaja = (de, a) => {
+    if (!de.length || grabando || marcando) return;
+    a.push(JSON.stringify(p));
+    ultimo = de.pop();
+    p = JSON.parse(ultimo);
+    viajando = true;
+    manos.elige(null);
+    pintaTodo();
+    cambia();
+    ajustar();
+    viajando = false;
+    pintaPasos();
+  };
+  const pintaTodo = () => {
+    if (!p.estilos.includes(activo)) activo = p.estilos[0];
+    $('titulo').value = p.titulo;
+    $('artista').value = p.artista;
+    $('inicio').value = escribeMinuto(p.inicio);
+    $('firma').value = p.firma;
+    $('ver-titulo').checked = p.verTitulo;
+    pintaEstilos();
+    pintaFuentes();
+    pintaEfectos();
+    pintaFondo();
+    pintaLetra();
+    pintaRitmo();
+    resumen();
+    notaSonido();
   };
   const preparado = desde => preparados[desde] || (preparados[desde] = LT.preparar(p, desde, totalCancion()));
   const videoActual = () => (videoFondo ? videoFondo.el : (musica && musica.video) || null);
@@ -93,7 +141,8 @@
       const l = preparado(desde).lineas, k = Math.max(0, LT.buscar(l, Math.max(t, desde))), x = l[k];
       t = ens == null ? Math.max(t, x.t + Math.min(Math.max(1.1, x.voz * 0.85), (x.fin - x.t) * 0.9)) : Math.min(x.t + ens, x.fin - 0.02);
     }
-    LT.cuadro(c, lienzo, { ...f, S: lienzo.width / f.W, t: Math.max(t, desde), p, listo: preparado(desde), foto, fotoId: 'f' + fotoId, video: videoActual(), junta: !!f.hueco, version, total: totalCancion(), nivel: m ? m.nivel() : 0, espectro: m && m.espectro ? m.espectro() : null });
+    LT.cuadro(c, lienzo, { ...f, S: lienzo.width / f.W, t: Math.max(t, desde), p, listo: preparado(desde), foto, fotoId: 'f' + fotoId, video: videoActual(), junta: !!f.hueco, version, total: totalCancion(), nivel: m ? m.nivel() : 0, espectro: m && m.espectro ? m.espectro() : null, ritmo: ritmo(), rastro: !grabando, fijo: quieta && ens == null, quieta: quieta ? v => manos.esLa(v) : null });
+    if (!grabando) manos.sigue();
   };
   /* Dónde va el video dentro de un campo de `an` por `al` pixeles. YouTube pide al menos 200 por 200. */
   const lugarVideo = (an, al) => {
@@ -138,19 +187,50 @@
     if (!r.width) return;
     k.width = r.width * dpr;
     k.height = r.height * dpr;
-    const g = k.getContext('2d'), total = Math.max(1, totalCancion()), x = t => 6 + (r.width - 12) * lim(t / total), tinta = getComputedStyle($('todo').querySelector('.campo')).color;
+    const g = k.getContext('2d'), total = Math.max(1, totalCancion()), x = t => 6 + (r.width - 12) * lim(t / total), fin = p.dura ? Math.min(total, p.inicio + p.dura) : total, a = x(p.inicio), b = Math.max(a + 2, x(fin)), picos = musica && musica.ritmo && musica.ritmo.picos;
     g.scale(dpr, dpr);
-    g.fillStyle = tinta;
-    g.globalAlpha = 0.2;
-    g.fillRect(6, 13, r.width - 12, 6);
-    const fin = p.dura ? Math.min(total, p.inicio + p.dura) : total;
+    g.fillStyle = getComputedStyle($('todo').querySelector('.campo')).color;
+    if (picos) {
+      // la onda de la canción: lo que se va a grabar, marcado; lo demás, tenue
+      const n = Math.floor((r.width - 12) / 3), m = picos.length / n;
+      for (let j = 0; j < n; j++) {
+        const px = 6 + j * 3;
+        let v = 0;
+        for (let q = Math.floor(j * m); q < Math.max(Math.floor(j * m) + 1, (j + 1) * m) && q < picos.length; q++) v = Math.max(v, picos[q]);
+        const h = Math.max(2, v * 24);
+        g.globalAlpha = px >= a - 1 && px < b ? 0.92 : 0.26;
+        g.fillRect(px, 27 - h / 2, 2, h);
+      }
+    } else {
+      g.globalAlpha = 0.2;
+      g.fillRect(6, 25, r.width - 12, 6);
+      g.globalAlpha = 1;
+      g.fillRect(a, 25, b - a, 6);
+    }
     g.globalAlpha = 1;
-    g.fillRect(x(p.inicio), 13, Math.max(2, x(fin) - x(p.inicio)), 6);
-    for (const l of p.lineas) if (l.t != null && l.texto) g.fillRect(x(l.t + p.desfase) - 0.75, 22, 1.5, 5);
-    g.beginPath();
-    g.moveTo(x(p.inicio) - 5, 2); g.lineTo(x(p.inicio) + 5, 2); g.lineTo(x(p.inicio), 10);
-    g.fill();
+    for (const l of p.lineas) if (l.t != null && l.texto) g.fillRect(x(l.t + p.desfase) - 0.75, 41, 1.5, 4);
+    for (const q of [a, b]) g.fillRect(q - 1, 13, 2, 26);
+    $('tope-a').style.left = a + 'px';
+    $('tope-b').style.left = b + 'px';
+    for (const [id, t] of [['tope-a', p.inicio], ['tope-b', fin]]) { const e = $(id); e.setAttribute('aria-valuemax', Math.round(total)); e.setAttribute('aria-valuemin', 0); e.setAttribute('aria-valuenow', Math.round(t)); e.setAttribute('aria-valuetext', LT.reloj(t)); }
   };
+  /* Los dos topes se arrastran: el primero corre el pedazo completo y el segundo dice hasta dónde llega. */
+  const ponFin = t => {
+    const total = totalCancion() || 1e9;
+    t = lim(t, p.inicio + 2, total);
+    p.dura = t > total - 0.4 ? 0 : Math.max(2, Math.round((t - p.inicio) * 2) / 2);
+    resumen();
+    cambia({ sinMinis: true, sinMarcas: true, corrido: 'dura' });
+  };
+  for (const [id, pone] of [['tope-a', t => ponInicio(Math.round(t * 5) / 5, !conYt(), 'inicio')], ['tope-b', ponFin]]) {
+    const e = $(id);
+    let va = false, espera = 0, ultimaT = 0;
+    const mide = ev => { const r = $('marcas').getBoundingClientRect(); return lim((ev.clientX - r.left - 6) / (r.width - 12)) * totalCancion(); };
+    e.addEventListener('pointerdown', ev => { if (grabando || !totalCancion()) return; ev.preventDefault(); e.setPointerCapture(ev.pointerId); va = true; e.classList.add('moviendo'); });
+    e.addEventListener('pointermove', ev => { if (!va) return; ultimaT = mide(ev); if (!espera) espera = requestAnimationFrame(() => { espera = 0; pone(ultimaT); aviso((id === 'tope-a' ? 'Empieza en ' : 'Termina en ') + escribeMinuto(id === 'tope-a' ? p.inicio : hastaDonde()), 1400); }); });
+    for (const que of ['pointerup', 'pointercancel']) e.addEventListener(que, () => { if (!va) return; va = false; e.classList.remove('moviendo'); if (id === 'tope-a' && conYt()) saltar(p.inicio); });
+    e.addEventListener('keydown', ev => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[ev.key]; if (!d) return; ev.preventDefault(); ev.stopPropagation(); pone((id === 'tope-a' ? p.inicio : hastaDonde()) + d * (ev.shiftKey ? 5 : 1)); });
+  }
   const pintaTiempo = t => {
     const total = totalCancion();
     barra.max = Math.max(1, total);
@@ -170,13 +250,13 @@
     return m ? (+(m[1] || 0)) * 60 + (+m[2]) : null;
   };
   const escribeMinuto = t => { const d = Math.round((t % 1) * 10) / 10; return LT.reloj(t) + (d > 0 && d < 1 ? String(d).slice(1) : ''); };
-  const ponInicio = (t, mueve = true) => {
+  const ponInicio = (t, mueve = true, corrido = '') => {
     const total = totalCancion();
     p.inicio = Math.max(0, total ? Math.min(t, Math.max(0, total - 1)) : t);
     p.inicio = Math.round(p.inicio * 10) / 10;
     $('inicio').value = escribeMinuto(p.inicio);
     if (mueve) saltar(p.inicio);
-    cambia({ sinMinis: true });
+    cambia({ sinMinis: true, corrido });
     resumen();
   };
   $('inicio').addEventListener('change', ev => {
@@ -213,6 +293,7 @@
     if (grabando) return;
     if (cuenta) return paraCuenta();
     if (musica.sonando) { musica.pausar(); return botonPlay(); }
+    pausaPedida = 0;
     if (totalCancion() && musica.tiempo >= totalCancion() - 0.15) musica.ir(p.inicio);
     if (fuente === 'spotify') {
       const paso = n => {
@@ -228,11 +309,17 @@
     botonPlay();
   };
   $('play').onclick = tocar;
-  lienzo.addEventListener('click', () => { if (!grabando) tocar(); });
   addEventListener('keydown', ev => {
     if (ev.code !== 'Space' || ev.target.closest('input,textarea,select,button,a,summary,[contenteditable]')) return;
     ev.preventDefault();
     marcando ? golpe() : tocar();
+  });
+  /* Con una tarjeta elegida, las flechas la mueven y + y − le cambian el tamaño. Ctrl+Z deshace. */
+  addEventListener('keydown', ev => {
+    const escribe = ev.target.closest('textarea,select,[contenteditable],input:not([type=range]):not([type=checkbox])');
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && /^[zy]$/i.test(ev.key) && !escribe) { ev.preventDefault(); /y/i.test(ev.key) || ev.shiftKey ? viaja(adelante, atras) : viaja(atras, adelante); return; }
+    if (escribe || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.closest('[role=tablist],input')) return;
+    if (manos.tecla(ev)) ev.preventDefault();
   });
   const enGrande = g => {
     document.body.classList.toggle('en-grande', g);
@@ -258,6 +345,7 @@
     pintaTiempo(pos);
     resumen();
     notaSonido();
+    pintaRitmo();
     botonPlay();
     return true;
   };
@@ -269,8 +357,9 @@
     esMuestra = false;
     const propias = letraSuelta && p.lineas.length ? p.lineas : [];
     letraSuelta = false;
-    Object.assign(p, { titulo: d.titulo || p.titulo && propias.length && p.titulo || '', artista: d.artista || propias.length && p.artista || '', lineas: propias, desfase: 0, inicio: 0 });
+    Object.assign(p, { titulo: d.titulo || p.titulo && propias.length && p.titulo || '', artista: d.artista || propias.length && p.artista || '', lineas: propias, desfase: 0, inicio: 0, pulso: null });
     cambiando = false;
+    olvidaPasos();
     $('titulo').value = p.titulo;
     $('artista').value = p.artista;
     $('inicio').value = '0:00';
@@ -338,6 +427,7 @@
     const mia = p.nombreMismo === f.name + f.size;
     cambiando = !mia;
     if (!await ponMusica(m)) return;
+    analiza(m, f);
     nombreAudio = f.name;
     $('nombre-audio').textContent = f.name + ', ' + LT.reloj(m.total);
     if (m.video) { quitaVideo(); p.fondo = 'foto'; pintaFondo(); cambia(); }
@@ -465,6 +555,9 @@
     $('zona-borroso').hidden = !sueltas || v === 'color' || conYt();      // alrededor de YouTube la imagen ya va difuminada
     $('borroso').value = p.borroso;
     $('oscuro').value = p.oscuro;
+    $('nota-mano').hidden = !sueltas;
+    document.querySelectorAll('#enfoca,#coro').forEach(x => { x.closest('label').hidden = !sueltas; });
+    if (panel === 'fondo') pintaCoro();
     $('zona-entrada').hidden = !sueltas;       // los que tienen escena propia ya traen su entrada
     document.querySelectorAll('[data-ir=anima]').forEach(b => { b.hidden = !sueltas; });
     const m = $('foto-mini'), im = videoActual() || foto, w = im && (im.videoWidth || im.width), h = im && (im.videoHeight || im.height);
@@ -480,10 +573,21 @@
     b.onclick = () => { p.color = k; p.fondo = 'color'; pintaFondo(); cambia(); };
     $('tonos').append(b);
   });
-  $('borroso').oninput = ev => { p.borroso = +ev.target.value; cambia({ sinMinis: true }); };
-  $('oscuro').oninput = ev => { p.oscuro = +ev.target.value; cambia({ sinMinis: true }); };
-  $('firma').oninput = ev => { p.firma = ev.target.value.trim(); cambia({ sinMinis: true }); };
+  $('borroso').oninput = ev => { p.borroso = +ev.target.value; cambia({ sinMinis: true, corrido: 'borroso' }); };
+  $('oscuro').oninput = ev => { p.oscuro = +ev.target.value; cambia({ sinMinis: true, corrido: 'oscuro' }); };
+  $('firma').oninput = ev => { p.firma = ev.target.value.trim(); cambia({ sinMinis: true, corrido: 'firma' }); };
   $('ver-titulo').onchange = ev => { p.verTitulo = ev.target.checked; cambia({ sinMinis: true }); };
+  $('atras').onclick = () => viaja(atras, adelante);
+  $('adelante').onclick = () => viaja(adelante, atras);
+  $('enfoca').onchange = ev => { p.enfoca = ev.target.checked; cambia({ sinMinis: true }); };
+  $('coro').onchange = ev => { p.coro = ev.target.checked; cambia({ sinMinis: true }); pintaCoro(); };
+  /* Cuántas veces vuelve el coro en esta letra. */
+  const pintaCoro = () => {
+    $('enfoca').checked = p.enfoca !== false;
+    $('coro').checked = p.coro !== false;
+    const n = p.coro !== false && p.lineas.length ? LT.preparar(p, 0, totalCancion()).coros.length : 0;
+    $('nota-coro').textContent = p.coro === false ? 'Sale más grande y con otro color de fondo.' : n ? `Lo encontré ${n} ${n > 1 ? 'veces' : 'vez'}: sale más grande y con otro color de fondo.` : 'En esta letra no encontré uno que se repita.';
+  };
   $('fondo').onclick = ev => { const v = ev.target.dataset.v; if (!v) return; p.fondo = v; pintaFondo(); cambia(); };
   $('f-foto').onchange = ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name) ? ponVideo(f) : ponFoto(f); };
   $('buscar-caratula').onclick = async () => {
@@ -674,10 +778,11 @@
     $('ir-dibujos').hidden = !con.length;
   };
   $('segun').onclick = ev => { const v = ev.target.dataset.v; if (v == null) return; p.segun = v; pintaSegun(); cambia({ sinMinis: true }); ensaya(); };
-  $('ir-dibujos').onclick = () => { irA('letra'); $('lineas').scrollIntoView({ block: 'start' }); aviso('Toca el emoji de una línea para cambiarlo.'); };
+  $('ir-dibujos').onclick = () => { irA('letra'); $('lineas').scrollIntoView({ block: 'start' }); aviso('Toca una línea y después su emoji, o el + si no tiene.', 6000); };
 
   const muestraElige = (e, l) => {
     const viejo = e.querySelector('canvas,span');
+    e.classList.toggle('mio', !!l.estilo);
     if (viejo) viejo.remove();
     const m = l.estilo && minis[l.estilo];
     let v;
@@ -813,16 +918,59 @@
 
   const minis = {}, pendientes = new Set();
   /* Combinaciones listas: estilos, letra, efectos y transiciones que van bien juntos. Lo de la persona queda guardado. */
-  const minisCo = {};
-  for (const x of LT.combos) minisCo[x.id] = muestra($('tira-combos'), x.nombre, 232, () => {
+  const minisCo = {}, CAMPOS_CO = ['estilos', 'letras', 'efectos', 'entran', 'salen', 'mueven'];
+  /* Las que guarda la persona llevan además cómo salen, el tamaño y lo demás que escogió. */
+  const CAMPOS_MIA = [...CAMPOS_CO, 'pal', 'color', 'fondo', 'unico', 'juntos', 'cada', 'caso', 'tamano', 'ajusta', 'lugar', 'fuerza', 'modoEfectos', 'segun', 'baila', 'enfoca', 'coro', 'borroso', 'oscuro'];
+  let mias = [];
+  try { mias = (JSON.parse(localStorage.getItem('letrero:mias')) || []).filter(x => x && x.id && Array.isArray(x.estilos)); } catch { /* sin permiso para leer */ }
+  const guardaMias = () => { try { localStorage.setItem('letrero:mias', JSON.stringify(mias)); return true; } catch { return false; } };
+  const copia = x => JSON.parse(JSON.stringify(x)), combosTodos = () => [...mias, ...LT.combos];
+  const ponCombo = x => {
     const b = minisCo[x.id].b, antes = b.getBoundingClientRect().top;
     recuerdaLoMio();
-    Object.assign(p, { unico: false, juntos: true, modoEfectos: 'juntos', caso: '', color: x.color, pal: { ...x.pal } });
-    for (const k of ['estilos', 'letras', 'efectos', 'entran', 'salen', 'mueven']) p[k] = x[k].slice();
+    if (x.mia) {
+      for (const k of CAMPOS_MIA) if (x[k] !== undefined) p[k] = copia(x[k]);
+      p.estilos = p.estilos.filter(i => LT.estilos[i]);
+      if (!p.estilos.length) p.estilos = LT.estilosMezcla.slice();
+      p.letras = p.letras.filter(i => LT.letras.some(l => l.id === i));
+      if (p.fondo === 'foto' && !foto && !videoActual()) p.fondo = 'color';
+    } else {
+      Object.assign(p, { unico: false, juntos: true, modoEfectos: 'juntos', caso: '', color: x.color, pal: { ...x.pal } });
+      for (const k of CAMPOS_CO) p[k] = x[k].slice();
+    }
     refresca();
     $('p-estilos').scrollTop += b.getBoundingClientRect().top - antes;      // aparece «Volver a lo que tenía» arriba: la fila no se mueve del dedo
     ensaya();
-  });
+  };
+  const sumaMia = document.createElement('button');
+  sumaMia.type = 'button';
+  sumaMia.className = 'suma-mia';
+  sumaMia.innerHTML = '<i aria-hidden="true">+</i><span>Guardar la mía</span>';
+  sumaMia.onclick = () => {
+    if (mias.length >= 24) return aviso('Ya tienes 24 guardadas. Quita alguna para guardar otra.');
+    const n = Math.max(0, ...mias.map(x => +(x.nombre.match(/\d+$/) || [0])[0])) + 1, x = { id: 'mia' + Date.now().toString(36), nombre: 'Mía ' + n, mia: true, ...copia(Object.fromEntries(CAMPOS_MIA.map(k => [k, p[k]]))) };
+    mias.unshift(x);
+    if (!guardaMias()) { mias.shift(); return aviso('Este navegador no deja guardar aquí.'); }
+    ponMia(x, true);
+    pintaEstilos();
+    aviso(`Guardé «${x.nombre}» con tus estilos, letras, efectos y transiciones.`);
+  };
+  const ponMia = (x, primera) => {
+    const d = document.createElement('div'), q = document.createElement('button');
+    d.className = 'mia';
+    minisCo[x.id] = muestra(d, x.nombre, 232, () => ponCombo(x));
+    q.type = 'button';
+    q.className = 'quita';
+    q.textContent = '×';
+    q.setAttribute('aria-label', 'Quitar la combinación ' + x.nombre);
+    q.onclick = () => { ojo.unobserve(minisCo[x.id].b); delete minisCo[x.id]; mias = mias.filter(y => y !== x); guardaMias(); d.remove(); };
+    d.append(q);
+    primera ? sumaMia.after(d) : $('tira-combos').append(d);
+    pendientes.add('c:' + x.id);
+  };
+  $('tira-combos').append(sumaMia);
+  mias.forEach(x => ponMia(x));
+  for (const x of LT.combos) minisCo[x.id] = muestra($('tira-combos'), x.nombre, 232, () => ponCombo(x));
   const pintaCombo = x => {
     const { cv } = minisCo[x.id], f = LT.formatos['1:1'], { lineas, q } = paraMinis, tres = lineas.slice(-3).map((l, k) => ({ ...l, t: k * 3 })), z = { ...q, ...x, lineas: tres, juntos: true, fondo: 'color', tamano: 1.15, verTitulo: false, efectos: x.efectos.filter(id => LT.efectos[id].clase !== 'camara' && !/^c(difumina|franja|tinta|negro|luz)$/.test(id)), entran: [], salen: [], mueven: [] };
     pendientes.delete('c:' + x.id);
@@ -848,7 +996,7 @@
     $('cada').hidden = p.estilos.length < 2 || p.juntos;
     pulsa($('cada'), p.cada);
     const igual = (a, b) => a.length === b.length && a.every((x, k) => x === b[k]);
-    LT.combos.forEach(x => minisCo[x.id].b.setAttribute('aria-pressed', p.juntos && igual(p.estilos, x.estilos) && igual(p.efectos, x.efectos) && igual(p.entran, x.entran)));
+    combosTodos().forEach(x => minisCo[x.id].b.setAttribute('aria-pressed', p.juntos && igual(p.estilos, x.estilos) && igual(p.efectos, x.efectos) && igual(p.entran, x.entran)));
     LT.ordenEstilos.forEach(id => { const k = p.estilos.indexOf(id); minis[id].b.setAttribute('aria-pressed', k >= 0); numera(minis[id].b, k, p.estilos.length > 1); });
     if (!p.estilos.includes(activo)) activo = p.estilos[p.estilos.length - 1];
     pintaColores();
@@ -923,10 +1071,10 @@
   };
   /* Unas pocas por cuadro, para que tocar un botón nunca se sienta trabado. */
   const avanzaMinis = () => {
-    if (minisPendientes) { minisPendientes = false; preparaMinis(); LT.ordenEstilos.forEach(id => pendientes.add(id)); LT.combos.forEach(x => pendientes.add('c:' + x.id)); }
+    if (minisPendientes) { minisPendientes = false; preparaMinis(); LT.ordenEstilos.forEach(id => pendientes.add(id)); combosTodos().forEach(x => pendientes.add('c:' + x.id)); }
     if (!pendientes.size) return;
     const hasta = performance.now() + 9;
-    for (const x of LT.combos) { if (!pendientes.has('c:' + x.id) || !aLaVista.has(minisCo[x.id].b)) continue; pintaCombo(x); if (performance.now() > hasta) return; }
+    for (const x of combosTodos()) { if (!pendientes.has('c:' + x.id) || !aLaVista.has(minisCo[x.id].b)) continue; pintaCombo(x); if (performance.now() > hasta) return; }
     for (const id of LT.ordenEstilos) { if (!pendientes.has(id) || !aLaVista.has(minis[id].b)) continue; pintaMini(id); if (performance.now() > hasta) break; }
   };
 
@@ -1023,7 +1171,7 @@
   };
   $('modo-fuentes').onclick = ev => { const v = ev.target.dataset.v; if (!v) return; modoMias = v === 'mias'; if (v !== 'mias' || p.letras.length === LT.letras.length) p.letras = v === 'todas' ? LT.letras.map(x => x.id) : []; pintaFuentes(); cambia(); };
   $('caso').onclick = ev => { const v = ev.target.dataset.v; if (v != null) { p.caso = v; pintaFuentes(); cambia(); } };
-  $('tamano').oninput = ev => { p.tamano = +ev.target.value; cambia(); };
+  $('tamano').oninput = ev => { p.tamano = +ev.target.value; cambia({ corrido: 'tamano' }); };
   $('ajusta').onchange = ev => { p.ajusta = ev.target.checked; cambia(); };
 
   /* ---------- Efectos ---------- */
@@ -1057,7 +1205,7 @@
   $('ef-todos').onclick = () => { p.efectos = LT.ordenEfectos.slice(); p.modoEfectos = 'turnos'; pintaEfectos(); cambia({ sinMinis: true }); aviso('Van todos por turnos, uno en cada línea.'); };
   $('ef-ninguno').onclick = () => { p.efectos = []; pintaEfectos(); cambia({ sinMinis: true }); };
   $('ef-modo').onclick = ev => { const v = ev.target.dataset.v; if (v) { p.modoEfectos = v; pintaEfectos(); cambia({ sinMinis: true }); } };
-  $('fuerza').oninput = ev => { p.fuerza = +ev.target.value; cambia({ sinMinis: true }); };
+  $('fuerza').oninput = ev => { p.fuerza = +ev.target.value; cambia({ sinMinis: true, corrido: 'fuerza' }); };
   const animaEfectos = t => {
     const W = 1080, base = (g, S, j) => { g.setTransform(S, 0, 0, S, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = ['#2B0A3D', '#0B3A5B', '#7A1230'][j % 3]; g.fillRect(0, 0, W, W); }, lala = g => { g.fillStyle = '#fff'; g.font = LT.tipo(30 * U, 'titan'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('la la', W / 2, W / 2); };
     LT.ordenEfectos.forEach((id, j) => {
@@ -1094,27 +1242,173 @@
     }
   };
 
+  /* ---------- Ritmo ---------- */
+  let compasMio = null, claveMia = '', toques = [];
+  /* El compás que se sigue: el que marcó la persona o el que se encontró en su archivo. */
+  const ritmo = () => {
+    if (p.pulso) {
+      const k = `${p.pulso.bpm}|${p.pulso.t0}|${Math.round(totalCancion())}`;
+      if (k !== claveMia) { claveMia = k; compasMio = LT.compasParejo(p.pulso.bpm, p.pulso.t0, totalCancion()); }
+      return compasMio;
+    }
+    const r = musica && musica.ritmo;
+    return r && r.golpes.length ? r : null;
+  };
+  const analiza = async (m, blob) => {
+    m.archivo = blob;
+    // abrir el sonido completo gasta memoria: en el celular, solo canciones de tamaño normal
+    if (blob.size > (matchMedia('(pointer:coarse)').matches ? 40e6 : 260e6) || m.total > 900) return pintaRitmo();
+    m.buscando = true;
+    pintaRitmo();
+    try { m.ritmo = await LT.analizaRitmo(await LT.abreSonido(blob, 22050), () => musica === m); } catch { m.ritmo = null; }
+    m.buscando = false;
+    if (musica !== m) return;
+    sucio = true;
+    marcas();
+    pintaRitmo();
+  };
+  const pintaRitmo = () => {
+    const r = ritmo(), m = musica, suya = !!p.pulso;
+    pulsa($('baila'), p.baila);
+    $('nota-ritmo').textContent = !p.baila ? 'Todo va a su propio paso, sin seguir la canción.' : suya ? `Va a ${Math.round(p.pulso.bpm)} golpes por minuto, como lo marcaste.` : r ? `Tu canción va a ${Math.round(r.bpm)} golpes por minuto. Las tarjetas, el fondo y los efectos la siguen.` : m && m.buscando ? 'Buscando el ritmo de tu canción…' : m instanceof LT.Archivo ? 'No encontré un ritmo parejo. Si quieres, márcalo tú.' : `${fuente === 'youtube' ? 'De YouTube no se puede sacar el ritmo solo.' : 'La canción suena en otra app.'} Dale play y toca este botón al compás, unas 8 veces.`;
+    $('compas').parentNode.hidden = !p.baila;
+    $('compas').classList.toggle('fuerte', !r && !(m && m.buscando));
+    $('compas').textContent = toques.length ? `Sigue tocando: ${toques.length}` : r ? 'Marcarlo yo' : 'Marcar el ritmo tocando aquí';
+    $('sin-compas').hidden = !suya;
+  };
+  $('baila').onclick = ev => { const v = ev.target.dataset.v; if (v == null) return; p.baila = +v; pintaRitmo(); cambia({ sinMinis: true }); };
+  let relojToques;
+  const tocaCompas = () => {
+    if (cuenta || grabando) return;
+    if (!musica.sonando) { toques = []; tocar(); return aviso('Ahora toca el botón con cada golpe de la canción.', 6000); }
+    const t = musica.tiempo, u = toques[toques.length - 1];
+    if (toques.length && (t - u > 2.4 || t <= u)) toques = [];
+    toques.push(t);
+    const r = toques.length >= 6 ? LT.compasDeToques(toques.slice(-24)) : null;
+    if (r) { p.pulso = r; cambia({ sinMinis: true }); }
+    pintaRitmo();
+    clearTimeout(relojToques);
+    relojToques = setTimeout(() => { if (toques.length && toques.length < 6) aviso('Faltaron golpes. Toca al menos 6 seguidos, parejos con la canción.', 6000); else if (toques.length) aviso(`Listo: ${Math.round(p.pulso.bpm)} golpes por minuto.`); toques = []; pintaRitmo(); }, 2600);
+  };
+  $('compas').addEventListener('pointerdown', ev => { ev.preventDefault(); tocaCompas(); });
+  $('compas').addEventListener('click', ev => { if (ev.detail === 0) tocaCompas(); });
+  $('sin-compas').onclick = () => { p.pulso = null; pintaRitmo(); cambia({ sinMinis: true }); };
+
+  /* ---------- Las tarjetas, con la mano ---------- */
+  let pausaPedida = 0;       // YouTube tarda un momento en parar
+  const listaDisenos = $('tarjeta-estilo');
+  for (const [grupo, ids] of LT.gruposEstilo) { const g = document.createElement('optgroup'); g.label = grupo; ids.forEach(id => g.append(new Option(LT.estilos[id].nombre, id))); listaDisenos.append(g); }
+  const manos = new LT.Manos({
+    lienzo, escena: $('escena'), marco: $('agarre'), guias: [$('guia-v'), $('guia-h')],
+    puede: () => !grabando && !cuenta && !marcando && !!(LT.enPantalla && LT.enPantalla.length),
+    vista: () => vista,
+    lineas: () => preparado(musica.tiempo >= p.inicio - 0.03 ? p.inicio : 0).lineas,
+    sonando: () => musica.sonando && performance.now() - pausaPedida > 1500,
+    pausa: () => { pausaPedida = performance.now(); musica.pausar(); botonPlay(); sucio = true; },
+    toca: () => { if (!grabando) tocar(); },
+    libre: () => p.lugar !== 'centro',
+    suelta: () => { p.lugar = 'libre'; version++; preparados = {}; pinta(musica.tiempo); pintaEstilos(); aviso('Pasé la letra a «En cualquier lugar» para que la puedas mover.', 5000); },
+    listo: () => { cambia({ sinMinis: true }); pintaTarjeta(); },
+    dibuja: () => { sucio = true; },
+    edita: () => editaTarjeta(),
+    elegida: v => { document.body.classList.toggle('con-tarjeta', !!v); $('tarjeta').hidden = !v; sucio = true; if (v) { listaDisenos.value = v.id; pintaTarjeta(); } }
+  });
+  const pintaTarjeta = () => { $('tarjeta').querySelector('[data-t=auto]').hidden = !manos.tieneMano(); };
+  const cambiaDiseno = id => {
+    const de = manos.sel && manos.sel.de;
+    if (!de) return;
+    de.estilo = id;
+    listaDisenos.value = id;
+    cambia({ sinMinis: true });
+    const li = $('lineas').querySelector(`li[data-k="${p.lineas.indexOf(de)}"]`);
+    if (li) { li.querySelector('select').value = id; muestraElige(li.querySelector('.elige'), de); }
+  };
+  listaDisenos.onchange = () => cambiaDiseno(listaDisenos.value);
+  const editaTarjeta = () => {
+    const k = manos.sel ? p.lineas.indexOf(manos.sel.de) : -1, li = k >= 0 && $('lineas').querySelector(`li[data-k="${k}"]`);
+    if (!li) return;
+    enGrande(false);
+    irA('letra');
+    elige(k);
+    li.scrollIntoView({ block: 'center' });
+    li.querySelector('input').focus({ preventScroll: true });
+  };
+  $('tarjeta').onclick = ev => {
+    const v = ev.target.dataset.t, l = LT.ordenEstilos;
+    if (v === 'antes' || v === 'despues') cambiaDiseno(l[(l.indexOf(listaDisenos.value) + (v === 'antes' ? -1 : 1) + l.length) % l.length]);
+    else if (v === 'menos' || v === 'mas') manos.escala(v === 'mas' ? 1.12 : 1 / 1.12);
+    else if (v === 'editar') editaTarjeta();
+    else if (v === 'auto') manos.olvida();
+  };
+
   /* ---------- Grabar ---------- */
-  const notaSonido = () => { $('nota-audio').textContent = !LT.puedeGrabar() ? 'Este navegador no puede grabar video. Abre la página en Chrome, Edge o Safari.' : musica instanceof LT.Archivo ? 'Se graba solo el cuadro de la letra, con el sonido de tu archivo. No cambies de pestaña mientras graba.' : fuente === 'archivo' ? 'El video saldrá sin sonido, porque falta elegir el archivo de tu canción.' : 'El video sale sin sonido, porque la canción no se puede grabar desde ' + (fuente === 'youtube' ? 'YouTube' : 'Spotify') + '. Agrégasela después en TikTok, Instagram o tu editor, desde el minuto que elegiste.'; };
+  /* Cuadro por cuadro si se puede: con un video detrás no, porque ese hay que verlo correr. */
+  const medidaVideo = () => { const f = LT.formatos[p.formato]; return [Math.round(f.W * p.calidad / 1080), Math.round(f.H * p.calidad / 1080)]; };
+  const sirvePelicula = async () => !peliculaFalla && !(p.fondo === 'foto' && videoActual()) && !(musica instanceof LT.Archivo && (!musica.archivo || musica.total > (conDedo ? 330 : 660))) && await LT.puedePelicula(...medidaVideo(), musica instanceof LT.Archivo);
+  const notaSonido = async () => {
+    notaVieja();
+    const m = musica;
+    if (!m || !(m instanceof LT.Archivo) || !await sirvePelicula() || musica !== m) return;
+    $('nota-audio').textContent = 'El video se arma cuadro por cuadro, con el sonido de tu archivo: sale sin tirones y puedes seguir en otra pestaña mientras tanto.';
+  };
+  const notaVieja = () => { $('nota-audio').textContent = !LT.puedeGrabar() ? 'Este navegador no puede grabar video. Abre la página en Chrome, Edge o Safari.' : musica instanceof LT.Archivo ? 'Se graba solo el cuadro de la letra, con el sonido de tu archivo. No cambies de pestaña mientras graba.' : fuente === 'archivo' ? 'El video saldrá sin sonido, porque falta elegir el archivo de tu canción.' : 'El video sale sin sonido, porque la canción no se puede grabar desde ' + (fuente === 'youtube' ? 'YouTube' : 'Spotify') + '. Agrégasela después en TikTok, Instagram o tu editor, desde el minuto que elegiste.'; };
   const hastaDonde = () => { const total = totalCancion(); return p.dura ? Math.min(total || 1e9, p.inicio + p.dura) : total; };
   const resumen = () => {
     pulsa($('formato'), p.formato);
     pulsa($('dura'), p.dura);
     pulsa($('calidad'), p.calidad);
-    $('resumen').textContent = `Va del minuto ${escribeMinuto(p.inicio)} al ${LT.reloj(Math.round(hastaDonde()))}.`;
+    const largo = Math.round(hastaDonde() - p.inicio);
+    $('resumen').textContent = `${largo < 100 ? largo + ' segundos' : LT.reloj(largo) + ' minutos'}, del ${escribeMinuto(p.inicio)} al ${LT.reloj(Math.round(hastaDonde()))}. Arrastra las dos pestañas de la línea de tiempo para cambiarlo.`;
     marcas();
   };
   $('formato').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; p.formato = b.dataset.v; resumen(); cambia({ sinMinis: true }); ajustar(); };
   $('dura').onclick = ev => { if (ev.target.dataset.v == null) return; p.dura = +ev.target.dataset.v; resumen(); guarda(); };
   $('calidad').onclick = ev => { if (!ev.target.dataset.v) return; p.calidad = +ev.target.dataset.v; resumen(); guarda(); };
+  /* Antes de entregarlo se abre: si este navegador no lo puede leer, se graba de la otra forma. */
+  const seAbre = (blob, dura) => new Promise(listo => {
+    const v = document.createElement('video'), url = URL.createObjectURL(blob), fin = r => { clearTimeout(reloj); v.removeAttribute('src'); URL.revokeObjectURL(url); listo(r); }, reloj = setTimeout(() => fin(true), 5000);
+    v.muted = v.playsInline = true;
+    v.preload = 'metadata';
+    v.onloadedmetadata = () => fin(v.videoWidth > 0 && Math.abs(v.duration - dura) < 0.6);
+    v.onerror = () => fin(false);
+    v.src = url;
+    v.load();
+  });
+  let peliculaFalla = false;
+  /* Devuelve si se encargó del video (lo terminó o lo pararon). Si algo no se puede, sigue la grabación de siempre. */
+  const porCuadros = async (desde, hasta) => {
+    $('grabar').disabled = true;
+    let sonido = null;
+    try {
+      if (!await sirvePelicula()) return false;
+      if (musica instanceof LT.Archivo) { aviso('Preparando el sonido…', 20000); sonido = await LT.abreSonido(musica.archivo, 48000); $('aviso').hidden = true; }
+    } catch { return false; } finally { $('grabar').disabled = false; }
+    const oido = sonido && new LT.Oido(sonido), mide = { tiempo: desde, sonando: true, nivel: () => (oido ? LT.nivelDe(oido.buf, mide) : 0), espectro: () => (oido ? LT.espectroDe(oido.buf) : null), pausar() {}, cerrar() {} }, dice = v => { $('grabando-t').textContent = `Armando el video: ${Math.floor(v * 100)} %`; };
+    manos.elige(null);
+    const yo = grabando = { m: mide, desde, hasta, conSonido: false, pelicula: true };
+    $('resultado').hidden = true;
+    $('grabando').hidden = false;
+    $('grabar').disabled = true;
+    dice(0);
+    ajustar();
+    despierta(true);
+    try {
+      if (oido) for (let k = 8; k > 0; k--) { oido.mide(desde - k / 30); mide.nivel(); }
+      const r = await LT.hazPelicula({ lienzo, desde, hasta, fps: 30, sonido, avance: dice, sigue: () => grabando === yo && !yo.alto, pinta: t => { if (oido) oido.mide(t); pinta(t); } });
+      if (r && !await seAbre(r.video, hasta - desde)) throw new Error('no se abre');
+      if (r) muestraVideo(r); else { cierraGrabacion(); aviso('Paré el video.'); }
+      return true;
+    } catch { peliculaFalla = true; cierraGrabacion(); return false; }
+  };
   const grabar = async () => {
     if (grabando) return;
-    if (!LT.puedeGrabar()) return aviso('Este navegador no puede grabar video. Ábrelo en Chrome, Edge o Safari.', 7000);
     const desde = p.inicio, hasta = hastaDonde();
     if (hasta - desde < 1) return aviso('El video quedaría vacío. Elige un minuto de inicio antes del final.');
     if (cuenta) paraCuenta();
     musica.pausar();
     if (await LT.pideFuentes(LT.fuentesDe(p))) llegoFuente();
+    if (await porCuadros(desde, hasta)) return;
+    if (!LT.puedeGrabar()) return aviso('Este navegador no puede grabar video. Ábrelo en Chrome, Edge o Safari.', 7000);
     const conSonido = musica instanceof LT.Archivo, m = conSonido ? musica : new LT.Reloj(hasta + 1);
     if (conSonido) m.conecta();
     m.ir(desde);
@@ -1146,7 +1440,7 @@
     ajustar();
     botonPlay();
   };
-  const paraGrabacion = () => { if (!grabando || !grabando.g || grabando.fin) return; grabando.fin = true; grabando.m.pausar(); grabando.g.parar(); };
+  const paraGrabacion = () => { if (grabando && grabando.pelicula) { grabando.alto = true; return; } if (!grabando || !grabando.g || grabando.fin) return; grabando.fin = true; grabando.m.pausar(); grabando.g.parar(); };
   const muestraVideo = r => {
     cierraGrabacion();
     musica.ir(p.inicio);
@@ -1168,7 +1462,65 @@
   $('parar').onclick = paraGrabacion;
   $('guardar').onclick = () => videoListo && guardaArchivo(`${nombreArchivo()}.${videoListo.ext}`, videoListo.video);
   $('ir-grabar').onclick = () => { enGrande(false); irA('grabar'); };
-  document.addEventListener('visibilitychange', () => { if (document.hidden && grabando) { paraGrabacion(); aviso('La grabación paró porque la página dejó de verse.', 7000); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && grabando && !grabando.pelicula) { paraGrabacion(); aviso('La grabación paró porque la página dejó de verse.', 7000); } });
+
+  /* ---------- Seguir en otro equipo ---------- */
+  /* Todo lo hecho viaja dentro del link, después del #: no pasa por ningún servidor. */
+  const PAGINA = 'https://ssamuelvvargas-ctrl.github.io/letrero/';
+  const enLink = b => btoa(b.reduce((s, x) => s + String.fromCharCode(x), '')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), deLink = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0));
+  const pasa = async (b, flujo) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(flujo)).arrayBuffer());
+  const armaLink = async () => {
+    const lineas = p.lineas.map(l => { const r = { t: l.t, texto: l.texto }; for (const k of ['estilo', 'dib', 'mano']) if (l[k]) r[k] = l[k]; return r; }), n = LT.proyectoNuevo(), suyo = { lineas };
+    for (const k in n) if (k !== 'lineas' && JSON.stringify(p[k]) !== JSON.stringify(n[k])) suyo[k] = p[k];
+    suyo.letras = p.letras.filter(id => !/^mia/.test(id));       // las fuentes propias están solo en este navegador
+    if (suyo.fondo === 'foto') delete suyo.fondo;
+    const d = new TextEncoder().encode(JSON.stringify({ v: 4, p: suyo, fuente, yt: $('yt-link').value, sp: $('sp-link').value, spDura: $('sp-dura').value, total: Math.round(totalCancion() * 10) / 10, nombreAudio, muestra: esMuestra ? 1 : 0 }));
+    return PAGINA + (typeof CompressionStream !== 'undefined' ? '#d=' + enLink(await pasa(d, new CompressionStream('deflate-raw'))) : '#j=' + enLink(d));
+  };
+  /* Lo que llega en un link se revisa campo por campo: solo entra lo que la página conoce. */
+  const abreLink = async h => {
+    const m = String(h || '').match(/^#([dj])=([\w-]{8,60000})$/);
+    if (!m) return null;
+    let b = deLink(m[2]);
+    if (m[1] === 'd') b = await pasa(b, new DecompressionStream('deflate-raw'));
+    const e = JSON.parse(new TextDecoder().decode(b)), n = LT.proyectoNuevo(), q = e.p || {}, r = {}, num = (x, a, z) => (typeof x === 'number' && isFinite(x) ? lim(x, a, z) : undefined), texto = (x, l) => (typeof x === 'string' ? x.slice(0, l) : '');
+    for (const k in n) if (k in q && k !== 'lineas' && typeof q[k] === typeof n[k] && Array.isArray(q[k]) === Array.isArray(n[k])) r[k] = typeof q[k] === 'string' ? q[k].slice(0, 200) : typeof q[k] === 'number' ? num(q[k], 0, 1e5) || 0 : Array.isArray(q[k]) ? q[k].filter(x => typeof x === 'string').slice(0, 120) : k === 'pal' ? Object.fromEntries(Object.entries(q.pal).filter(([id, x]) => LT.estilos[id] && Number.isInteger(x) && x >= 0 && x < 9)) : q[k];
+    if (typeof q.desfase === 'number') r.desfase = num(q.desfase, -600, 600) || 0;
+    r.pulso = q.pulso && num(q.pulso.bpm, 30, 300) && num(q.pulso.t0, -5, 1e4) != null ? { bpm: q.pulso.bpm, t0: q.pulso.t0 } : null;
+    r.lineas = (Array.isArray(q.lineas) ? q.lineas : []).slice(0, 900).map(l => {
+      const x = { t: num(l.t, 0, 36000) ?? null, texto: texto(l.texto, 400) };
+      if (LT.estilos[l.estilo]) x.estilo = l.estilo;
+      if (l.dib) x.dib = texto(l.dib, 40);
+      if (Array.isArray(l.mano)) x.mano = l.mano.slice(0, 6).map(v => (v ? Object.fromEntries([['x', 0, 1], ['y', 0, 1], ['z', 0.3, 4], ['g', -4, 4]].map(([k, a, z]) => [k, num(v[k], a, z)]).filter(y => y[1] !== undefined)) : null));
+      return x;
+    });
+    r.verTitulo = r.verTitulo !== false;
+    for (const [k, a, z] of [['tamano', 0.7, 1.3], ['fuerza', 0.4, 1.6], ['cada', 1, 8], ['baila', 0, 2], ['color', 0, LT.colores.length - 1], ['borroso', 0, 1], ['oscuro', 0, 1]]) if (k in r) r[k] = Number.isInteger(n[k]) && k !== 'tamano' && k !== 'fuerza' && k !== 'borroso' && k !== 'oscuro' ? Math.round(lim(r[k], a, z)) : lim(r[k], a, z);
+    if (r.calidad !== 1080) r.calidad = 720;
+    return { v: 4, p: r, fuente: ['archivo', 'youtube', 'spotify'].includes(e.fuente) ? e.fuente : 'archivo', yt: texto(e.yt, 200), sp: texto(e.sp, 300), spDura: texto(e.spDura, 8), total: num(e.total, 1, 36000) || 210, nombreAudio: texto(e.nombreAudio, 160), esMuestra: !!e.muestra };
+  };
+  const conDedo = matchMedia('(pointer:coarse)').matches, comparte = !enClaude && conDedo && !!navigator.share;
+  $('llevar').textContent = comparte ? 'Enviar link' : 'Copiar link';
+  const pintaLlevar = () => {
+    $('nota-llevar').textContent = 'El link lleva tu letra, tus estilos y tus cambios' + (fuente === 'archivo' ? '. La canción y la imagen de fondo las eliges allá.' : ', y también tu canción.');
+    $('link-llevar').hidden = true;
+    if (enClaude) armaLink().catch(() => PAGINA).then(x => document.querySelectorAll('[data-pagina]').forEach(a => { a.href = x; }));
+  };
+  $('llevar').onclick = async () => {
+    let x;
+    try { x = await armaLink(); } catch { return aviso('No pude armar el link en este navegador.'); }
+    if (comparte) try { return await navigator.share({ title: 'Letrero: ' + (p.titulo || 'mi canción'), url: x }); } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(x); aviso('Link copiado. Ábrelo en tu otro equipo.', 6000); } catch {
+      const i = $('link-llevar');
+      i.hidden = false;
+      i.value = x;
+      i.focus();
+      i.select();
+      let ya = false;
+      try { ya = document.execCommand('copy'); } catch { /* se copia a mano */ }
+      aviso(ya ? 'Link copiado. Ábrelo en tu otro equipo.' : 'Copia el link de abajo y ábrelo en tu otro equipo.', 6000);
+    }
+  };
 
   /* ---------- Secciones ---------- */
   const tiras = [...document.querySelectorAll('[role=tab]')];
@@ -1176,6 +1528,9 @@
     panel = v;
     tiras.forEach(b => { const s = b.id === 't-' + v; b.setAttribute('aria-selected', s); b.tabIndex = s ? 0 : -1; $('p-' + b.id.slice(2)).hidden = !s; });
     if (v === 'estilos') { minisPendientes = true; ponColores(); }
+    if (v === 'fondo') pintaCoro();
+    if (v === 'cancion' || v === 'letra') pintaLlevar();
+    if (v === 'efectos') pintaRitmo();
     guarda();
   };
   /* Botones para saltar de grupo en grupo dentro de una sección larga. */
@@ -1207,14 +1562,14 @@
   });
   tiras.forEach((b, k) => {
     b.onclick = () => irA(b.id.slice(2));
-    b.onkeydown = ev => { const d = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0; if (d) { const o = tiras[(k + d + tiras.length) % tiras.length]; o.click(); o.focus(); } };
+    b.onkeydown = ev => { const d = ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? 1 : ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -1 : 0; if (d) { const o = tiras[(k + d + tiras.length) % tiras.length]; o.click(); o.focus(); } };
   });
 
   /* ---------- Ciclo ---------- */
   let ultimoEf = 0, ultimaLinea = -2;
   const ciclo = ya => {
     requestAnimationFrame(ciclo);
-    if (!musica) return;
+    if (!musica || (grabando && grabando.pelicula)) return;
     const m = grabando ? grabando.m : musica, t = m.tiempo;
     // el video de fondo corre y para con la canción
     if (videoFondo && videoFondo.el.paused === m.sonando) { if (m.sonando) videoFondo.el.play().catch(() => {}); else videoFondo.el.pause(); }
@@ -1256,12 +1611,12 @@
     }
     $('nombre-audio').textContent = 'Suena una canción de muestra, hecha para probar.';
     ponFuente('archivo');
-    try { await ponMusica(m, conLetra ? 21.7 : 0); } catch { ponMusica(new LT.Reloj(LT.demo.dura), 21.7); }
+    try { await ponMusica(m, conLetra ? 21.7 : 0); if (sonidoDemo) analiza(m, sonidoDemo); } catch { ponMusica(new LT.Reloj(LT.demo.dura), 21.7); }
   };
-  let rutaDemo;
+  let rutaDemo, sonidoDemo = null;
   const rutaMuestra = async () => {
     if (rutaDemo) return rutaDemo;
-    if (location.protocol !== 'file:') try { const r = await fetch(LT.demo.audio); if (r.ok) { const b = await r.blob(); return URL.createObjectURL(new Blob([b], { type: 'audio/mpeg' })); } } catch { /* se usa la ruta directa */ }
+    if (location.protocol !== 'file:') try { const r = await fetch(LT.demo.audio); if (r.ok) { const b = sonidoDemo = await r.blob(); return URL.createObjectURL(new Blob([b], { type: 'audio/mpeg' })); } } catch { /* se usa la ruta directa */ }
     return (rutaDemo = LT.demo.audio);
   };
   const arranca = async d => {
@@ -1273,8 +1628,13 @@
       $('buscar-caratula').hidden = true;
     }
     try { for (const f of await Promise.race([baul(o => o.getAll()), new Promise((si, no) => setTimeout(no, 1500))])) ponChip(await LT.agregaLetra(f)); } catch { /* sin fuentes propias */ }
-    let e = d && d.p ? d : null;
+    let e = d && d.p ? d : null, deAntes = null, llego = false, roto = false;
     if (!e) try { e = JSON.parse(localStorage.getItem('letrero:1')); } catch { e = null; }
+    // viene de otro equipo: se abre lo del link, y lo que había aquí se puede recuperar con «Deshacer»
+    try {
+      const x = await abreLink(location.hash);
+      if (x) { deAntes = e && e.p && !e.esMuestra && e.p.lineas.length ? { ...LT.proyectoNuevo(), ...e.p } : null; e = x; llego = true; history.replaceState(null, '', location.pathname + location.search); }
+    } catch { roto = true; setTimeout(() => aviso('Ese link llegó incompleto. Vuelve a copiarlo en el otro equipo.', 8000), 900); }
     if (e && e.p) {
       p = { ...LT.proyectoNuevo(), ...e.p };
       // lo guardado antes de que existiera la mezcla pasa a la pantalla nueva
@@ -1331,12 +1691,17 @@
     pintaFondo();
     pintaLetra();
     pintaSegun();
+    pintaRitmo();
     resumen();
     notaSonido();
     irA(e && e.panel && $('p-' + e.panel) ? e.panel : 'estilos');
     ajustar();
     requestAnimationFrame(ciclo);
     listo = true;
+    olvidaPasos();
+    if (deAntes) { atras.push(JSON.stringify(deAntes)); pintaPasos(); }
+    if (llego) { guarda(); setTimeout(() => aviso('Listo: aquí está lo que traías.' + (fuente === 'archivo' && !esMuestra ? ' Elige el archivo de tu canción en Canción.' : '') + (deAntes ? ' Con «Deshacer» vuelves a lo que tenías aquí.' : ''), 9000), 900); }
+    try { if (!llego && !roto && !localStorage.getItem('letrero:mano')) { localStorage.setItem('letrero:mano', '1'); setTimeout(() => { if ($('aviso').hidden && LT.enPantalla && LT.enPantalla.length && !musica.sonando) aviso('Nuevo: toca una tarjeta para moverla, agrandarla o cambiarle el diseño.', 9000); }, 1600); } } catch { /* sin permiso para guardar */ }
     const ro = new ResizeObserver(() => { ajustar(); ponColores(); });
     ro.observe($('escena'));
     if (!esMuestra && fuente === 'youtube' && location.protocol !== 'file:' && LT.idYouTube($('yt-link').value)) cargaYt(e.pos || p.inicio);

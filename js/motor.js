@@ -12,7 +12,7 @@
     estilos: LT.estilosMezcla.slice(), cada: 4, unico: false, juntos: true,
     efectos: ['barras', 'polvo'], modoEfectos: 'juntos', fuerza: 1,
     pal: {}, letras: [], caso: '', entran: [], salen: [], mueven: [], tamano: 1, lugar: 'libre', fondo: 'estilo', color: 0, borroso: 0, oscuro: 0,
-    verTitulo: true, firma: '', segun: 'todo', ajusta: true,
+    verTitulo: true, firma: '', segun: 'todo', ajusta: true, baila: 1, enfoca: true, coro: true, pulso: null,
     formato: '9:16', calidad: 720
   });
 
@@ -20,7 +20,7 @@
   /* Devuelve las líneas con inicio, fin y tiempo de voz, desde el minuto elegido. */
   LT.preparar = (p, desde, total) => {
     const d = p.desfase || 0, fin = total || 0;
-    const con = p.lineas.filter(l => l.t != null).map(l => ({ ...l, t: Math.max(0, l.t + d) })).sort((a, b) => a.t - b.t);
+    const con = p.lineas.filter(l => l.t != null).map(l => ({ ...l, de: l, t: Math.max(0, l.t + d) })).sort((a, b) => a.t - b.t);
     const salida = [];
     const caso = p.caso === 'may' ? s => s.toLocaleUpperCase('es') : p.caso === 'min' ? s => s.toLocaleLowerCase('es') : s => s;
     const ajusta = p.ajusta !== false, caben = Math.round(44 / lim(p.tamano || 1, 0.85, 1.3)), vozDe = s => Math.max(1.1, s.length * 0.085 + 0.5);
@@ -33,7 +33,7 @@
       let piezas = ajusta ? LT.partirFrase(texto, caben) : [texto];
       while (piezas.length > 1 && (corte - l.t) / piezas.length < 0.62) { const antes = piezas.length; piezas = LT.partirFrase(texto, Math.ceil(texto.length / (antes - 1)) + 8); if (piezas.length >= antes) piezas = [texto]; }
       const ts = piezas.length > 1 ? LT.reparteLinea(piezas, l.t, corte) : [l.t];
-      piezas.forEach((x, j) => { const a = ts[j], b = j < piezas.length - 1 ? ts[j + 1] : corte; salida.push({ t: a, fin: b, voz: Math.min((b - a) * 0.9, vozDe(x) * 1.25), texto: caso(x), estilo: l.estilo || '', dib: l.dib || '', n: salida.length }); });
+      piezas.forEach((x, j) => { const a = ts[j], b = j < piezas.length - 1 ? ts[j + 1] : corte; salida.push({ t: a, fin: b, voz: Math.min((b - a) * 0.9, vozDe(x) * 1.25), texto: caso(x), estilo: l.estilo || '', dib: l.dib || '', de: l.de, pz: j, mano: l.mano && l.mano[j] || null, n: salida.length }); });
     });
     let r = salida.filter(l => l.fin > desde + 0.15);
     r.forEach(l => { if (l.t < desde) { l.voz = Math.max(0.5, l.voz - (desde - l.t)); l.t = desde; } });
@@ -68,7 +68,50 @@
     // en qué líneas cambia la pantalla: no en todas, para que no canse
     const cortes = [];
     r.forEach((l, k) => { if (k && l.t - (cortes.length ? cortes[cortes.length - 1] : -9) >= 3.5) cortes.push(l.t); });
-    return { lineas: r, tramos, letra, cortes, escenas: LT.ponTemas(r, p.segun) };
+    // el coro: del primer segundo al último de cada vez que se canta
+    const coros = [];
+    if (p.coro !== false) LT.buscaCoro(r).forEach(k => { const l = r[k], u = coros[coros.length - 1]; l.coro = true; if (u && u.k === k - 1) { u.k = k; u.t1 = l.fin; } else coros.push({ t0: l.t, t1: l.fin, k }); });
+    return { lineas: r, tramos, letra, cortes, coros, escenas: LT.ponTemas(r, p.segun) };
+  };
+
+  /* ---------- El coro ---------- */
+  const llano = s => s.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+  /* Es el pedazo de varias líneas que vuelve a salir en la canción. Si ninguno se repite completo, es la línea que más vuelve.
+     Devuelve los números de esas líneas. */
+  let sabido = { clave: null, r: null };
+  LT.buscaCoro = lineas => {
+    const clave = lineas.map(l => (l.intro ? '' : l.texto)).join('\n');
+    if (sabido.clave !== clave) sabido = { clave, r: hallaCoro(lineas) };
+    return sabido.r;
+  };
+  const hallaCoro = lineas => {
+    const W = lineas.map(l => (l.intro ? [] : llano(l.texto))), N = W.length, S = W.map(x => new Set(x)), sabidas = new Map();
+    const igual = (a, b) => {
+      const k = a * N + b;
+      if (sabidas.has(k)) return sabidas.get(k);
+      let n = 0;
+      for (const x of S[a]) if (S[b].has(x)) n++;
+      const v = n > 0 && n / Math.max(S[a].size, S[b].size) >= 0.7;
+      sabidas.set(k, v);
+      return v;
+    };
+    let mejor = null;
+    for (let a = 0; a < N; a++) for (let largo = 2; largo <= 10 && a + largo <= N; largo++) {
+      const veces = [a];
+      for (let b = a + largo; b + largo <= N;) { let v = true; for (let j = 0; v && j < largo; j++) v = igual(a + j, b + j); if (v) { veces.push(b); b += largo; } else b++; }
+      if (veces.length < 2) break;
+      // dos veces seguidas no es un coro que vuelve: tiene que haber algo en medio
+      const separadas = veces.filter((x, k) => k && x > veces[k - 1] + largo).length, parte = veces.length * largo / N;
+      if (!separadas || parte > 0.62) continue;
+      let letras = 0;
+      for (let j = a; j < a + largo; j++) letras += W[j].join('').length;
+      const nota = letras * (veces.length - 1) * (letras < 24 ? 0.4 : 1);
+      if (!mejor || nota > mejor.nota) mejor = { nota, veces, largo };
+    }
+    if (mejor) return mejor.veces.flatMap(a => Array.from({ length: mejor.largo }, (_, j) => a + j)).sort((x, y) => x - y);
+    let gancho = [];
+    for (let a = 0; a < N; a++) { if (W[a].length < 2) continue; const v = [a]; for (let b = a + 1; b < N; b++) if (igual(a, b)) v.push(b); if (v.length > 1 && v[v.length - 1] - v[0] > 2 && v.length > gancho.length) gancho = v; }
+    return gancho.length / N > 0.5 ? [] : gancho;
   };
 
   /* La línea que suena en el segundo t (la última que ya empezó). */
@@ -120,6 +163,7 @@
   /* Dibuja un cuadro. `listo` viene de LT.preparar y `cv` es el lienzo de `c`. */
   LT.cuadro = (c, cv, o) => {
     const { W, H, S, t, p, listo, nivel = 0, mini = false } = o;
+    if (o.rastro) LT.enPantalla = [];      // dónde quedó cada tarjeta, para poder tocarlas
     c.setTransform(S, 0, 0, S, 0, 0);
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
@@ -142,8 +186,22 @@
     base.texto = lineas[ahora].texto;
     let q = -1;
     while (q < listo.cortes.length - 1 && listo.cortes[q + 1] <= t + 1e-4) q++;
-    base.corte = { s: q < 0 ? 99 : t - listo.cortes[q], falta: q + 1 < listo.cortes.length ? listo.cortes[q + 1] - t : 99, n: q + 1 };
+    // en pausa no se deja la pantalla a medio cambiar
+    base.corte = o.fijo ? { s: 99, falta: 99, n: q + 1 } : { s: q < 0 ? 99 : t - listo.cortes[q], falta: q + 1 < listo.cortes.length ? listo.cortes[q + 1] - t : 99, n: q + 1 };
     const usa = activos(p, lineas[ahora].n), z = p.fuerza;
+    // el compás de la canción: cuánto hace del último golpe y qué tan fuerte fue
+    const cp = p.baila && o.ritmo ? LT.pulsoEn(o.ritmo, t) : null;
+    base.compas = cp;
+    base.golpe = cp ? Math.exp(-cp.s * 6.5) * cp.f * (p.baila > 1 ? 1.9 : 1) : 0;
+    if (cp) {
+      base.nivel = Math.max(nivel, Math.exp(-cp.s * 7) * cp.f);
+      base.pulsos = [];
+      for (let j = cp.n; j >= 0 && t - o.ritmo.golpes[j] < 1.8; j--) if (!((j - o.ritmo.fase) % 2)) base.pulsos.push({ s: t - o.ritmo.golpes[j], n: j });
+    }
+    // qué tanto está sonando el coro, de 0 a 1, para que el cambio sea suave
+    base.coro = listo.coros.reduce((v, x) => Math.max(v, suave((t - x.t0 + 0.2) / 0.5) * suave((x.t1 + 0.25 - t) / 0.5)), 0);
+    base.rastro = !!o.rastro;
+    base.quieta = o.quieta;
 
     // cámara
     let mx = 0, my = 0, mg = 0, mz = 1;

@@ -16,7 +16,7 @@
   ef.barras = {
     nombre: 'Barras de sonido', clase: 'detras',
     dibuja(c, e, z) {
-      const { W, H, t } = e, N = Math.max(18, Math.round(W / (3.9 * U))), a = W / N, g = e.golpes[0], golpe = g ? Math.exp(-g.s * 3) : 0, alto = Math.min(34 * U, H * 0.26) * Math.min(1.5, 0.55 + z * 0.45);
+      const { W, H, t } = e, N = Math.max(18, Math.round(W / (3.9 * U))), a = W / N, g = e.compas || e.golpes[0], golpe = g ? Math.exp(-g.s * (e.compas ? 4.5 : 3)) * (e.compas ? e.compas.f * 1.5 : 1) : 0, alto = Math.min(34 * U, H * 0.26) * Math.min(1.5, 0.55 + z * 0.45);
       c.fillStyle = 'rgba(255,255,255,.26)';
       c.beginPath();
       for (let k = 0; k < N; k++) {
@@ -228,7 +228,7 @@
   ef.temblor = {
     nombre: 'Temblor', clase: 'camara',
     mueve(e, z) {
-      const g = e.golpes[0], f = (g ? Math.exp(-g.s * 5.5) : 0) + e.nivel * 0.22, a = 3 * U * z * f, k = Math.floor(e.t * 34);
+      const g = e.golpes[0], f = (g ? Math.exp(-g.s * 5.5) : 0) + e.nivel * (e.compas ? 0.4 : 0.22), a = 3 * U * z * f, k = Math.floor(e.t * 34);
       return { x: (azar(k, 1) - 0.5) * 2 * a, y: (azar(k, 2) - 0.5) * 2 * a, g: (azar(k, 3) - 0.5) * 0.026 * z * f, z: 1 + 0.02 * z };
     }
   };

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Letrero de canciones</title>
-<meta name="description" content="Pon la letra de tus canciones en pantalla, encima de una imagen o de un video tuyo, con 57 estilos, 74 tipos de letra, 94 efectos, transiciones, emojis y paisajes según lo que diga la letra, y video para compartir.">
+<meta name="description" content="Pon la letra de tus canciones en pantalla, encima de una imagen o de un video tuyo, con 57 estilos, 74 tipos de letra, 94 efectos, transiciones, emojis según lo que diga la letra y todo al ritmo de la música. Mueve cada tarjeta con el dedo y guarda el video.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffcb05">
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,8 +11,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffcb05'/%3E%3Cpath d='M9 6h6v14h9v6H9z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/fuentes.css?v=2482f59a">
-<link rel="stylesheet" href="css/letrero.css?v=2482f59a">
+<link rel="stylesheet" href="css/fuentes.css?v=fdad4fdc">
+<link rel="stylesheet" href="css/letrero.css?v=fdad4fdc">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -22,6 +22,15 @@
   <symbol id="i-grande" viewBox="0 0 24 24"><path d="M4 4h6v2.6H6.6V10H4zM14 4h6v6h-2.6V6.6H14zM4 14h2.6v3.4H10V20H4zM17.4 14H20v6h-6v-2.6h3.4z"/></symbol>
   <symbol id="i-chico" viewBox="0 0 24 24"><path d="M7.4 4H10v6H4V7.4h3.4zM14 4h2.6v3.4H20V10h-6zM4 14h6v6H7.4v-3.4H4zM14 14h6v2.6h-3.4V20H14z"/></symbol>
   <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></symbol>
+  <symbol id="i-deshacer" viewBox="0 0 24 24"><path d="M9 4.5 3 10l6 5.5v-3.9h5.2a3.6 3.6 0 0 1 0 7.2H10v2.6h4.2a6.2 6.2 0 0 0 0-12.4H9z"/></symbol>
+  <symbol id="i-lapiz" viewBox="0 0 24 24"><path d="M16.6 3.3a2.2 2.2 0 0 1 3.1 0l1 1a2.2 2.2 0 0 1 0 3.1L8.7 19.4 3 21l1.6-5.7zM15 8.1l-8.2 8.2-.5 1.4 1.4-.5 8.2-8.2z"/></symbol>
+  <symbol id="i-suelta" viewBox="0 0 24 24"><path d="M12 4.2a7.8 7.8 0 1 1-7.7 9h2.7a5.2 5.2 0 1 0 1.4-4.8l2.1 2.1H4V4l2.5 2.5A7.8 7.8 0 0 1 12 4.2z"/></symbol>
+  <symbol id="i-cancion" viewBox="0 0 24 24"><path d="M9 4.6 20 2.5v13.2a3.3 3.3 0 1 1-2.4-3.2V7.6l-6.2 1.2v9.1A3.3 3.3 0 1 1 9 14.7z"/></symbol>
+  <symbol id="i-letra" viewBox="0 0 24 24"><path d="M3 5h18v2.6H3zM3 10.7h12v2.6H3zM3 16.4h15V19H3z"/></symbol>
+  <symbol id="i-estilos" viewBox="0 0 24 24"><path d="M8 2.5h11.5A1.5 1.5 0 0 1 21 4v11.5a1.5 1.5 0 0 1-1.5 1.5H18v-2.4h.6V4.9H8.9v.6H6.5V4A1.5 1.5 0 0 1 8 2.5zM4.5 7H15a1.5 1.5 0 0 1 1.5 1.5V20a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 20V8.5A1.5 1.5 0 0 1 4.5 7z"/></symbol>
+  <symbol id="i-fondo" viewBox="0 0 24 24"><path d="M4.5 3.5h15A1.5 1.5 0 0 1 21 5v14a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19V5a1.5 1.5 0 0 1 1.5-1.5zm.9 14.6h13.2l-4.5-6.3-3.3 4.2-2.1-2.5zM8 9.7a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4z" fill-rule="evenodd"/></symbol>
+  <symbol id="i-fuentes" viewBox="0 0 24 24"><path d="M6.6 4h3.2l5.1 15h-3l-1.1-3.4H5.6L4.5 19H1.6zm-.2 9.1h3.7L8.2 7.2zM19 9.1c2.2 0 3.5 1.1 3.5 3.2V19h-2.3v-1c-.6.8-1.5 1.2-2.6 1.2-1.6 0-2.7-1-2.7-2.5 0-1.6 1.2-2.5 3.3-2.7l1.9-.2v-.2c0-.9-.5-1.3-1.4-1.3-.8 0-1.3.4-1.5 1.1l-2-.5c.4-1.7 1.7-2.8 3.8-2.8zm1.1 6.3-1.4.2c-.9.1-1.4.4-1.4 1s.4.9 1.1.9c1 0 1.7-.7 1.7-1.7z"/></symbol>
+  <symbol id="i-efectos" viewBox="0 0 24 24"><path d="m10 3 2 5.6L17.6 10.6 12 12.6 10 18.2 8 12.6 2.4 10.6 8 8.6zM18.5 13l1.1 2.9 2.9 1.1-2.9 1.1-1.1 2.9-1.1-2.9-2.9-1.1 2.9-1.1zM18.5 2l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
 </svg>
 
 <main id="todo">
@@ -33,17 +42,21 @@
       <canvas id="lienzo" role="img" aria-label="La letra de la canción con el estilo elegido"></canvas>
       <div class="pantalla-yt" id="yt" hidden><div id="yt-caja"></div></div>
       <div id="conteo" class="conteo" hidden></div>
+      <i class="guia" id="guia-v" hidden></i><i class="guia acostada" id="guia-h" hidden></i>
+      <div id="agarre" class="agarre" hidden><i data-h="no"></i><i data-h="ne"></i><i data-h="so"></i><i data-h="se"></i><i data-h="gira"></i></div>
       <div id="grabando" class="grabando" hidden><span id="grabando-t"></span><button class="b" id="parar" type="button">Detener</button></div>
     </div>
     <div class="botones">
       <button id="play" class="redondo principal" type="button" aria-label="Reproducir"><svg><use href="#i-play"/></svg></button>
       <button id="volver" class="redondo" type="button" aria-label="Volver al inicio elegido" title="Volver al inicio elegido"><svg><use href="#i-inicio"/></svg></button>
+      <button id="atras" class="redondo" type="button" aria-label="Deshacer" title="Deshacer (Ctrl+Z)" hidden><svg><use href="#i-deshacer"/></svg></button>
+      <button id="adelante" class="redondo reves" type="button" aria-label="Rehacer" title="Rehacer (Ctrl+Y)" hidden><svg><use href="#i-deshacer"/></svg></button>
       <button id="grande" class="redondo" type="button" aria-label="Ver en grande" title="Ver en grande"><svg><use href="#i-grande"/></svg><span>Controles</span></button>
       <button id="ir-grabar" class="redondo rec" type="button" aria-label="Ir a grabar video" title="Grabar video"><svg><use href="#i-rec"/></svg></button>
     </div>
     <div class="tiempo">
       <output id="hora" for="barra">0:00</output>
-      <div class="pista"><canvas id="marcas" aria-hidden="true"></canvas><input type="range" id="barra" min="0" max="100" step="0.05" value="0" aria-label="Momento de la canción"></div>
+      <div class="pista"><canvas id="marcas" aria-hidden="true"></canvas><input type="range" id="barra" min="0" max="100" step="0.05" value="0" aria-label="Momento de la canción"><button class="tope" id="tope-a" type="button" role="slider" aria-label="Dónde empieza el video" title="Dónde empieza el video"></button><button class="tope" id="tope-b" type="button" role="slider" aria-label="Dónde termina el video" title="Dónde termina el video"></button></div>
       <span id="total">0:00</span>
       <div class="arranque">
         <label for="inicio">Empezar en</label>
@@ -51,19 +64,28 @@
         <button id="aqui" class="b" type="button">Usar este momento</button>
       </div>
       <div class="correr" role="group" aria-label="Mover la letra"><button class="b" type="button" data-mover="-0.5">Letra −0,5</button><button class="b" type="button" data-mover="0.5">Letra +0,5</button><button class="b" type="button" data-empieza>Aquí empieza a cantar</button></div>
+      <div class="tarjeta" id="tarjeta" role="group" aria-label="Cambiar esta tarjeta" hidden>
+        <button class="b" type="button" data-t="antes" aria-label="Diseño anterior">‹</button>
+        <select id="tarjeta-estilo" class="b" aria-label="Diseño de esta tarjeta"></select>
+        <button class="b" type="button" data-t="despues" aria-label="Diseño siguiente">›</button>
+        <button class="b" type="button" data-t="menos" aria-label="Más pequeña">A−</button>
+        <button class="b" type="button" data-t="mas" aria-label="Más grande">A+</button>
+        <button class="b" type="button" data-t="auto" aria-label="Devolverla a su puesto automático" title="Devolverla a su puesto automático"><svg><use href="#i-suelta"/></svg></button>
+        <button class="b" type="button" data-t="editar" aria-label="Cambiar el texto o el emoji" title="Cambiar el texto o el emoji"><svg><use href="#i-lapiz"/></svg></button>
+      </div>
     </div>
     <p id="aviso" class="aviso" role="status" hidden></p>
   </section>
 
   <section class="mesa" aria-label="Controles">
     <div class="tiras" role="tablist" aria-label="Secciones">
-      <button role="tab" id="t-cancion" aria-controls="p-cancion" aria-selected="false" tabindex="-1" type="button">Canción</button>
-      <button role="tab" id="t-letra" aria-controls="p-letra" aria-selected="false" tabindex="-1" type="button">Letra</button>
-      <button role="tab" id="t-estilos" aria-controls="p-estilos" aria-selected="true" type="button">Estilos</button>
-      <button role="tab" id="t-fondo" aria-controls="p-fondo" aria-selected="false" tabindex="-1" type="button">Fondo</button>
-      <button role="tab" id="t-fuentes" aria-controls="p-fuentes" aria-selected="false" tabindex="-1" type="button">Fuentes</button>
-      <button role="tab" id="t-efectos" aria-controls="p-efectos" aria-selected="false" tabindex="-1" type="button">Efectos</button>
-      <button role="tab" id="t-grabar" aria-controls="p-grabar" aria-selected="false" tabindex="-1" type="button">Grabar</button>
+      <button role="tab" id="t-cancion" aria-controls="p-cancion" aria-selected="false" tabindex="-1" type="button"><svg aria-hidden="true"><use href="#i-cancion"/></svg><span>Canción</span></button>
+      <button role="tab" id="t-letra" aria-controls="p-letra" aria-selected="false" tabindex="-1" type="button"><svg aria-hidden="true"><use href="#i-letra"/></svg><span>Letra</span></button>
+      <button role="tab" id="t-estilos" aria-controls="p-estilos" aria-selected="true" type="button"><svg aria-hidden="true"><use href="#i-estilos"/></svg><span>Estilos</span></button>
+      <button role="tab" id="t-fondo" aria-controls="p-fondo" aria-selected="false" tabindex="-1" type="button"><svg aria-hidden="true"><use href="#i-fondo"/></svg><span>Fondo</span></button>
+      <button role="tab" id="t-fuentes" aria-controls="p-fuentes" aria-selected="false" tabindex="-1" type="button"><svg aria-hidden="true"><use href="#i-fuentes"/></svg><span>Fuentes</span></button>
+      <button role="tab" id="t-efectos" aria-controls="p-efectos" aria-selected="false" tabindex="-1" type="button"><svg aria-hidden="true"><use href="#i-efectos"/></svg><span>Efectos</span></button>
+      <button role="tab" id="t-grabar" aria-controls="p-grabar" aria-selected="false" tabindex="-1" type="button"><svg aria-hidden="true"><use href="#i-rec"/></svg><span>Grabar</span></button>
     </div>
 
     <div role="tabpanel" id="p-cancion" aria-labelledby="t-cancion" hidden>
@@ -75,7 +97,10 @@
       <div data-fuente="archivo">
         <label class="soltar" id="soltar"><input id="f-audio" type="file" accept="audio/*,video/*,.mp3,.m4a,.flac,.wav,.ogg,.aac"><strong>Elegir canción o video</strong><span>Si eliges un video, la letra sale encima de él. El archivo no sale de tu equipo.</span></label>
         <p id="nombre-audio" class="dato"></p>
-        <p class="nota" id="nota-youtube" hidden>¿Prefieres YouTube? Úsalo en tu página de internet o en el programa local: dentro de Claude no se pueden cargar videos de otros sitios.</p>
+        <div id="nota-youtube" class="grupo" hidden>
+          <p class="nota">¿Prefieres un video de YouTube, o que la letra se busque sola? Dentro de Claude no se pueden abrir otros sitios. Sigue en la página completa: se abre con todo lo que llevas hecho.</p>
+          <a class="b" data-pagina target="_blank" rel="noopener">Abrir la página completa</a>
+        </div>
       </div>
       <form data-fuente="youtube" id="form-yt" hidden>
         <label for="yt-link">Link del video</label>
@@ -99,6 +124,12 @@
         <div><label for="titulo">Título</label><input id="titulo" type="text" autocomplete="off"></div>
         <div><label for="artista">Artista</label><input id="artista" type="text" autocomplete="off"></div>
       </div>
+      <div class="grupo" id="zona-llevar">
+        <span class="rotulo" id="rotulo-llevar">Seguir en otro equipo</span>
+        <p class="nota" id="nota-llevar"></p>
+        <div class="fila"><button class="b" id="llevar" type="button">Copiar link</button></div>
+        <input id="link-llevar" type="text" readonly aria-label="Link con tu trabajo" hidden>
+      </div>
     </div>
 
     <div role="tabpanel" id="p-letra" aria-labelledby="t-letra" hidden>
@@ -107,7 +138,7 @@
           <label for="q-letra">Buscar la letra</label>
           <div class="fila"><input id="q-letra" type="text" placeholder="Canción y artista" autocomplete="off"><button class="b fuerte" type="submit">Buscar</button></div>
         </form>
-        <p class="nota" id="nota-buscar" hidden>Busca tu canción en <a href="https://lrclib.net" target="_blank" rel="noopener">lrclib.net</a>, copia la letra con tiempos y pégala aquí. En tu página de internet y en el programa local se busca sola.</p>
+        <p class="nota" id="nota-buscar" hidden>Busca tu canción en <a href="https://lrclib.net" target="_blank" rel="noopener">lrclib.net</a>, copia la letra con tiempos y pégala aquí. En la <a data-pagina target="_blank" rel="noopener">página completa</a> se busca sola.</p>
         <ul id="resultados" class="resultados"></ul>
         <details id="pegar">
           <summary>Pegar o abrir una letra</summary>
@@ -179,6 +210,9 @@
       <div class="grupo">
         <span class="rotulo" id="rotulo-lugar">Dónde sale la letra</span>
         <div class="seg" id="lugar" role="group" aria-labelledby="rotulo-lugar"><button type="button" data-v="centro">En el centro</button><button type="button" data-v="libre">En cualquier lugar</button></div>
+        <p class="nota" id="nota-mano">Toca una tarjeta en la pantalla para moverla, agrandarla, girarla o cambiarle el diseño.</p>
+        <label class="marca"><input id="enfoca" type="checkbox"><span>Destacar la línea que suena<small>Las que ya sonaron quedan atrás, más apagadas.</small></span></label>
+        <label class="marca"><input id="coro" type="checkbox"><span>Que el coro se note<small id="nota-coro">Sale más grande y con otro color de fondo.</small></span></label>
       </div>
       <div class="grupo">
         <label for="firma">Tu usuario, abajo (opcional)</label>
@@ -204,6 +238,12 @@
 
     <div role="tabpanel" class="larga" id="p-efectos" aria-labelledby="t-efectos" hidden>
       <div class="saltos" role="group" aria-label="Ir a un grupo de efectos"></div>
+      <div id="zona-ritmo" class="grupo">
+        <span class="titulillo" id="rotulo-ritmo" data-corto="Ritmo">Que se mueva con la música</span>
+        <div class="seg" id="baila" role="group" aria-labelledby="rotulo-ritmo"><button type="button" data-v="0">Nada</button><button type="button" data-v="1">Suave</button><button type="button" data-v="2">Fuerte</button></div>
+        <p class="nota" id="nota-ritmo" role="status"></p>
+        <div class="fila"><button class="b" id="compas" type="button">Marcar el ritmo tocando aquí</button><button class="b" id="sin-compas" type="button" hidden>Quitar mi ritmo</button></div>
+      </div>
       <div id="zona-segun" class="grupo">
         <span class="titulillo" id="rotulo-segun" data-corto="Según la letra">Según lo que diga la letra</span>
         <div class="seg" id="segun" role="group" aria-labelledby="rotulo-segun"><button type="button" data-v="emojis">Emoji</button><button type="button" data-v="fondo">Fondo</button><button type="button" data-v="todo">Los dos</button><button type="button" data-v="">Nada</button></div>
@@ -255,25 +295,28 @@
   </section>
 </main>
 
-<script src="js/base.js?v=2482f59a"></script>
-<script src="js/letra.js?v=2482f59a"></script>
-<script src="js/estilos-a.js?v=2482f59a"></script>
-<script src="js/estilos-b.js?v=2482f59a"></script>
-<script src="js/efectos.js?v=2482f59a"></script>
-<script src="js/efectos-b.js?v=2482f59a"></script>
-<script src="js/paisajes.js?v=2482f59a"></script>
-<script src="js/temas.js?v=2482f59a"></script>
-<script src="js/transiciones.js?v=2482f59a"></script>
-<script src="js/efectos-c.js?v=2482f59a"></script>
-<script src="js/mezcla.js?v=2482f59a"></script>
-<script src="js/estilos-c.js?v=2482f59a"></script>
-<script src="js/estilos-d.js?v=2482f59a"></script>
-<script src="js/estilos-e.js?v=2482f59a"></script>
-<script src="js/combos.js?v=2482f59a"></script>
-<script src="js/motor.js?v=2482f59a"></script>
-<script src="js/musica.js?v=2482f59a"></script>
-<script src="js/grabar.js?v=2482f59a"></script>
-<script src="js/demo.js?v=2482f59a"></script>
-<script src="js/app.js?v=2482f59a"></script>
+<script src="js/base.js?v=fdad4fdc"></script>
+<script src="js/letra.js?v=fdad4fdc"></script>
+<script src="js/ritmo.js?v=fdad4fdc"></script>
+<script src="js/estilos-a.js?v=fdad4fdc"></script>
+<script src="js/estilos-b.js?v=fdad4fdc"></script>
+<script src="js/efectos.js?v=fdad4fdc"></script>
+<script src="js/efectos-b.js?v=fdad4fdc"></script>
+<script src="js/paisajes.js?v=fdad4fdc"></script>
+<script src="js/temas.js?v=fdad4fdc"></script>
+<script src="js/transiciones.js?v=fdad4fdc"></script>
+<script src="js/efectos-c.js?v=fdad4fdc"></script>
+<script src="js/mezcla.js?v=fdad4fdc"></script>
+<script src="js/mano.js?v=fdad4fdc"></script>
+<script src="js/estilos-c.js?v=fdad4fdc"></script>
+<script src="js/estilos-d.js?v=fdad4fdc"></script>
+<script src="js/estilos-e.js?v=fdad4fdc"></script>
+<script src="js/combos.js?v=fdad4fdc"></script>
+<script src="js/motor.js?v=fdad4fdc"></script>
+<script src="js/musica.js?v=fdad4fdc"></script>
+<script src="js/grabar.js?v=fdad4fdc"></script>
+<script src="js/pelicula.js?v=fdad4fdc"></script>
+<script src="js/demo.js?v=fdad4fdc"></script>
+<script src="js/app.js?v=fdad4fdc"></script>
 </body>
 </html>

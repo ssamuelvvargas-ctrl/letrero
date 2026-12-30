@@ -333,10 +333,10 @@
     });
   };
   /* El emoji de la línea: entra con un brinco y se mueve mientras la cantan. */
-  LT.pintaIcono = (c, e, ic, x, y, d, s, viva, giro = 0) => {
+  LT.pintaIcono = (c, e, ic, x, y, d, s, viva, giro = 0, late = 1) => {
     const p = emoji(e.S, ic.x, d, true);
     if (!p || s < 0.06) return;
-    const { t } = e, f = viva ? 1 : 0, z = Math.max(0.001, rebote(lim((s - 0.06) / 0.42)));
+    const { t } = e, f = viva ? 1 : 0, z = Math.max(0.001, rebote(lim((s - 0.06) / 0.42))) * late;
     let dy = 0, dx = 0, g = giro, zx = z, zy = z;
     if (ic.mueve === 'late') { const k = 1 + 0.15 * f * Math.max(0, Math.sin(t * 7)) ** 2; zx *= k; zy *= k; }
     if (ic.mueve === 'gira') g += Math.sin(t * 1.9) * 0.42 * f;

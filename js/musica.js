@@ -17,6 +17,26 @@
     cerrar() {}
   }
 
+  /* De la medida del sonido salen el golpe de los graves (de 0 a 1) y las barras, de graves a agudos. */
+  LT.nivelDe = (buf, memo) => {
+    let s = 0;
+    for (let k = 1; k < 7; k++) s += buf[k];
+    s /= 6 * 255;
+    memo.media = (memo.media ?? s) * 0.965 + s * 0.035;
+    memo.pulso = Math.max(lim((s - memo.media * 1.06) * 7), (memo.pulso || 0) * 0.85);
+    return memo.pulso;
+  };
+  LT.espectroDe = (buf, n = 40) => {
+    const r = [];
+    for (let k = 0; k < n; k++) {
+      const a = Math.floor(1.5 * Math.pow(100, k / n)), b = Math.max(a + 1, Math.floor(1.5 * Math.pow(100, (k + 1) / n)));
+      let s = 0;
+      for (let j = a; j < b; j++) s += buf[j] || 0;
+      r.push(Math.pow(s / (b - a) / 255, 1.5));
+    }
+    return r;
+  };
+
   /* ---------- Archivo de la persona (o la muestra) ---------- */
   LT.Archivo = class extends Musica {
     constructor(url, video) {
@@ -75,25 +95,13 @@
     nivel() {
       if (!this.an || !this.sonando) return 0;
       this.an.getByteFrequencyData(this.buf);
-      let s = 0;
-      for (let k = 1; k < 7; k++) s += this.buf[k];
-      s /= 6 * 255;
-      this.media = (this.media ?? s) * 0.965 + s * 0.035;
-      this.pulso = Math.max(lim((s - this.media * 1.06) * 7), (this.pulso || 0) * 0.85);
-      return this.pulso;
+      return LT.nivelDe(this.buf, this);
     }
     /* Las barras de sonido: de graves a agudos, de 0 a 1. */
     espectro(n = 40) {
       if (!this.an || !this.sonando) return null;
       this.an.getByteFrequencyData(this.buf);
-      const r = [];
-      for (let k = 0; k < n; k++) {
-        const a = Math.floor(1.5 * Math.pow(100, k / n)), b = Math.max(a + 1, Math.floor(1.5 * Math.pow(100, (k + 1) / n)));
-        let s = 0;
-        for (let j = a; j < b; j++) s += this.buf[j] || 0;
-        r.push(Math.pow(s / (b - a) / 255, 1.5));
-      }
-      return r;
+      return LT.espectroDe(this.buf, n);
     }
     pistas() { return this.salida ? this.salida.stream.getAudioTracks() : []; }
     cerrar() {
