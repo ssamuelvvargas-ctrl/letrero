@@ -318,7 +318,7 @@
   };
   /* La letra más chica que se lee sin esfuerzo en un celular. Si una tarjeta queda por debajo, crece; y si no cabe, la línea cambia de estilo. */
   const SE_LEE = 4.7 * U, tamDe = m => m.tam || (m.q && (m.q.tam || m.q.a)) || 6 * U;
-  const RAS = { brillo: 1, cromo: 1, globos: 1, grafiti: 1, karaoke: 1, recortes: 1, gigante: 1, sub: 1, cintas: 1, neon: 1, led: 1 };   // sin margen: el emoji va más afuera para no tapar la letra
+  const RAS = { brillo: 1, cromo: 1, globos: 1, grafiti: 1, karaoke: 1, recortes: 1, gigante: 1, sub: 1, cintas: 1, neon: 1, led: 1, salta: 1, palabra: 1 };   // sin margen: el emoji va más afuera para no tapar la letra
   const LADOS = [[1, -1], [-1, -1], [1, 1], [-1, 1], [1, 0], [-1, 0], [0, -1], [0, 1]];
   const encima = (a, b) => Math.max(0, Math.min(a.x + a.w / 2, b.x + b.w / 2) - Math.max(a.x - a.w / 2, b.x - b.w / 2)) * Math.max(0, Math.min(a.y + a.h / 2, b.y + b.h / 2) - Math.max(a.y - a.h / 2, b.y - b.h / 2));
   const GIRA = LT.gira = { notas: 0.16, recibo: 0.14, periodico: 0.18, karaoke: 0.1, brillo: 0.08, recortes: 0.08, chat: 0.06, gigante: 0.06 };
@@ -327,7 +327,7 @@
     return { ...e, W: 1080, H: 1920, libre: false, foto: null, fotoId: '', imagen: e.video && e.video.videoWidth && e.video.readyState >= 2 ? e.video : e.foto, pal: P[(e.p.pal[l.id] || 0) % P.length], marca: `obj|${e.fam}|${e.p.tamano}|${e.titulo}|${e.artista}` };
   };
   const acomoda = (c, e, lineas) => {
-    const u = e.hueco, clave = `${e.version}|${e.W}x${e.H}|${e.S.toFixed(3)}|${lineas.length}|${lineas[0].t}|${u ? [u.x, u.y, u.w, u.h].map(Math.round) : ''}|${e.arriba}|${e.abajo}|${e.p.lugar}|${lineas.map(l => l.id0 || l.id).join()}|${lineas.map(l => (l.iconos || []).length).join('')}`;
+    const u = e.hueco, clave = `${e.version}|${e.W}x${e.H}|${e.S.toFixed(3)}|${lineas.length}|${lineas[0].t}|${u ? [u.x, u.y, u.w, u.h].map(Math.round) : ''}|${e.arriba}|${e.abajo}|${e.p.lugar}|${lineas.map(l => l.id0 || l.id).join()}|${lineas.map(l => (l.iconos || []).length).join('')}|${(e.tapas || []).map(q => [q.x, q.y, q.w, q.h, q.t0 * 10, q.t1 * 10].map(Math.round).join()).join(';')}`;
     if (acomodos.has(clave)) return acomodos.get(clave);
     const { W, H: Al } = e, x0 = 2.6 * U, x1 = W - 2.6 * U, y0 = e.arriba, y1 = Al - e.abajo, alta = Al > W * 1.2, ancha = W > Al * 1.2;
     const foco = e.p.enfoca === false || e.mini ? 1 : 1.13, max = W * (alta ? (u ? 0.52 : 0.6) : ancha ? 0.32 : 0.5) * (e.mini ? 1.25 : 1) * foco, libre = (x1 - x0) * (y1 - y0) - (u ? (u.w + 3 * U) * (u.h + 3 * U) : 0);
@@ -379,6 +379,8 @@
         let nota = (1 - m) * 4;
         for (let j = 1; j < K && n - j >= 0; j++) if (r[n - j].fin > n) nota += encima(a, r[n - j]) / Math.min(a.w * a.h, r[n - j].w * r[n - j].h) * (j === 1 ? 8 : 2.2 - j * 0.3);
         for (let j = 1; j < K && n - j >= 0; j++) if (r[n - j].fin > n) for (const ic of r[n - j].ic) nota += encima(a, ic) / (a.w * a.h) * 2.4;
+        // la frase del comienzo y la del final van despejadas
+        for (const q of e.tapas || []) if (l.t < q.t1 - 0.1) { const v = encima(a, q) / Math.min(a.w * a.h, q.w * q.h); if (v) nota += v * (l.fin > q.t0 ? 9 : !lineas[n + K] || lineas[n + K].t > q.t0 ? 1.3 : 0); }
         if (!u && (e.foto || e.video)) nota += encima(a, { x: W / 2, y: Al * 0.44, w: W * 0.36, h: Al * 0.26 }) / (w * h) * 0.32;   // deja ver el centro de la imagen
         if (!mejor || nota < mejor.nota - 1e-6) mejor = { ...a, nota };
         if (nota < 0.001) break;
@@ -485,7 +487,7 @@
       }
     } else {
       // al centro: la nueva entra abajo y empuja a las anteriores hacia arriba
-      const u = e.hueco, sube = u && u.y - e.arriba > Al - e.abajo - u.y - u.h, y0 = u && !sube ? u.y + u.h + 2 * U : e.arriba, y1 = sube ? u.y - 2 * U : Al - e.abajo, k = suave((t - lineas[i].t) / 0.32), cy = u ? (y0 + y1) / 2 : Al * 0.52;
+      const u = e.hueco, sube = u && u.y - e.arriba > Al - e.abajo - u.y - u.h, y0 = u && !sube ? u.y + u.h + 2 * U : e.arriba, y1 = sube ? u.y - 2 * U : Al - e.abajo, k = suave((t - lineas[i].t) / 0.32), baja = !u && (e.tapas || []).reduce((v, q) => { const w = suave((e.tg - q.t0 + 0.01) / (q.t0 > lineas[0].t + 0.5 ? 0.35 : 0.01)) * suave((q.t1 - e.tg) / 0.35); return w > 0 ? Math.max(v, w * (q.y + q.h / 2 + r[i].h / 2 + 1.5 * U - Al * 0.52)) : v; }, 0), cy = u ? (y0 + y1) / 2 : Math.min(Al * 0.52 + baja, Math.max(Al * 0.52, y1 - r[i].h / 2));
       const salto = n => r[n].h / 2 + r[n + 1].h / 2 + 2.4 * U, fila = [];
       let y = cy + (i ? (1 - k) * salto(i - 1) : 0);
       for (let n = i; n >= Math.max(0, i - 4); n--) {

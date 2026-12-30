@@ -95,7 +95,7 @@
   const COLORES = { bt709: 1, bt470bg: 5, smpte170m: 6, 'iec61966-2-1': 13, bt2020: 9, 'bt2020-ncl': 9 };
   const FRECUENCIAS = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000];
 
-  /* `o`: lienzo, pinta(t, k), desde, hasta, fps, sonido (AudioBuffer o nada), avance(de 0 a 1), sigue(). Devuelve { video, ext } o null si se paró. */
+  /* `o`: lienzo, pinta(t, k), desde, hasta, fps, sonido (AudioBuffer o nada), seguido (el sonido no baja al final), avance(de 0 a 1), sigue(). Devuelve { video, ext } o null si se paró. */
   LT.hazPelicula = async o => {
     const { lienzo, desde, hasta, fps = 30 } = o, w = lienzo.width, h = lienzo.height, cv = await configVideo(w, h, fps);
     if (!cv) throw new Error('sin codificador de video');
@@ -121,7 +121,7 @@
         sonido = { hz, canales: 2, codec: 'aac', config: null, trozos: [] };
         encS = new AudioEncoder({ output: (x, m) => sale(sonido, x, m), error: e => { falla = e; } });
         encS.configure(cs);
-        const a = Math.floor(desde * hz), n = Math.min(s.length - a, Math.round((hasta - desde) * hz)), izq = s.getChannelData(0), der = s.numberOfChannels > 1 ? s.getChannelData(1) : izq, N = 4096, suave = Math.round(hz * 0.02), baja = Math.round(hz * Math.min(0.35, (hasta - desde) * 0.05));
+        const a = Math.floor(desde * hz), n = Math.min(s.length - a, Math.round((hasta - desde) * hz)), izq = s.getChannelData(0), der = s.numberOfChannels > 1 ? s.getChannelData(1) : izq, N = 4096, suave = Math.round(hz * 0.02), baja = Math.round(hz * (o.seguido ? 0.012 : Math.min(0.35, (hasta - desde) * 0.05)));
         for (let k = 0; k < n; k += N) {
           const m = Math.min(N, n - k), d = new Float32Array(m * 2);
           for (let j = 0; j < m; j++) { const q = k + j, v = Math.min(1, q / suave, (n - q) / baja); d[j] = (izq[a + q] || 0) * v; d[m + j] = (der[a + q] || 0) * v; }

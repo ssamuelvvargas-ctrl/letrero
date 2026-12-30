@@ -18,6 +18,7 @@
     const x = viene ? adelanto - q.falta : q.s + adelanto;
     return { u: x < 0 ? 1 + x / antes : Math.max(0, 1 - x / despues), v: (antes + x) / (antes + despues), cierra: x < 0, n: viene ? q.n + 1 : q.n };
   };
+  LT.pasoCorte = paso;
   /* Una copia de lo que ya está pintado, para volver a ponerlo deformado. */
   const copia = cv => { const k = Math.min(1, Math.sqrt(1.3e6 / (cv.width * cv.height))), q = hoja('pantalla', cv.width * k, cv.height * k); q.g.drawImage(cv, 0, 0, q.w, q.h); return q; };
 

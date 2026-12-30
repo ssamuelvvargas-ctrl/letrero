@@ -101,8 +101,8 @@
       this.dedos.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       if (this.dedos.size === 2 && this.sel) return this.empiezaPellizco();
       if (this.dedos.size > 1) return;
-      const q = this.punto(ev), c = this.puede() ? this.hayEn(q) : null;
-      this.toque = { id: ev.pointerId, px: ev.clientX, py: ev.clientY, c, sonaba: this.sonando(), movio: false };
+      const q = this.punto(ev), frase = this.frase && this.frase(q), c = !frase && this.puede() ? this.hayEn(q) : null;
+      this.toque = { id: ev.pointerId, px: ev.clientX, py: ev.clientY, c, frase, sonaba: this.sonando(), movio: false };
       if (!c) return;
       this.lienzo.setPointerCapture(ev.pointerId);
       if (!this.toque.sonaba && !this.esLa(this.linea(c))) this.elige(c);
@@ -142,6 +142,7 @@
       if (t.movio) { this.lienzo.style.cursor = 'grab'; return this.guarda(); }
       if (ev.type === 'pointercancel') return;
       if (t.c) { if (t.sonaba) { this.pausa(); this.elige(t.c); } return; }
+      if (t.frase) return this.cambiaFrase(t.frase);
       if (this.sel) return this.elige(null);
       this.toca();
     }

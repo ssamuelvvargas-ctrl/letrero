@@ -1,6 +1,6 @@
 LICENCIAS DE LOS TIPOS DE LETRA DE LETRERO
 
-Todos son libres. Special Elite, Permanent Marker, Rock Salt, Satisfy, Yellowtail, Luckiest Guy usan la licencia Apache 2.0;
+Todos son libres. Special Elite, Permanent Marker, Rock Salt, Satisfy, Yellowtail, Luckiest Guy, Homemade Apple usan la licencia Apache 2.0;
 los demás, la SIL Open Font License 1.1.
 Los textos completos están abajo.
 
@@ -240,6 +240,84 @@ Rubik
 
 Signika
   Copyright 2018 The Signika Project Authors (https://github.com/googlefonts/Signika).
+
+Cherry Bomb One
+  Copyright 2019 The Cherry Bomb Project Authors (https://github.com/satsuyako/CherryBomb)
+
+Bagel Fat One
+  Copyright 2022 The Bagel Fat Project Authors (https://github.com/JAMO-TYPEFACE/BagelFat)
+
+DynaPuff
+  Copyright 2021 The DynaPuff Project Authors (https://github.com/googlefonts/dynapuff)
+
+Gasoek One
+  Copyright 2022 The Gasoek Project Authors (https://github.com/JAMO-TYPEFACE/Gasoek)
+
+Dela Gothic One
+  Copyright 2020 The Dela Gothic Project Authors (https://github.com/syakuzen/DelaGothic)
+
+Climate Crisis
+  Copyright 2020 The Climate Crisis Project Authors (https://github.com/dancoull/ClimateCrisis)
+
+Ranchers
+  Copyright (c) 2012, Pablo Impallari (www.impallari.com|impallari@gmail.com), Copyright (c) 2012, Brenda Gallo. (gbrenda1987@gmail.com), with Reserved Font Name Ranchers.
+
+Matemasie
+  Copyright 2024 The Matemasie-Font Project Authors (https://github.com/YADAMSS/Matemasie-Font)
+
+Saira Extra Condensed
+  Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira".
+
+Syne
+  Copyright 2019 The Syne Project Authors (https://gitlab.com/bonjour-monde/fonderie/syne-typeface)
+
+Sedgwick Ave Display
+  Copyright 2017 The Sedgwick Ave Project Authors (https://github.com/googlefonts/sedgwickave)
+
+Knewave
+  Copyright (c) 2010, Tyler Finck <hello@sursly.com>, with Reserved Font Name: "Knewave".
+
+Barrio
+  Copyright 2016 The Barrio Project Authors (omnibus.type@gmail.com)
+
+Bahiana
+  Copyright 2016 The Bahiana Project Authors (omnibus.type@gmail.com)
+
+Homemade Apple
+  Copyright (c) 2010 by Font Diner, Inc. All rights reserved.. Apache License, Version 2.0.
+
+Protest Riot
+  Copyright 2013 The Protest Project Authors (https://github.com/octaviopardo/Protest)
+
+Mr Dafoe
+  Copyright (c) 2011 Alejandro Paul (sudtipos@sudtipos.com),
+
+Leckerli One
+  Copyright (c) 2011 Gesine Todt (www.gesine-todt.de), with Reserved
+
+Oleo Script
+  Copyright (c) 2012, Soytutype (contact@soytutype.com.ar|soytutype@gmail.com), with Reserved Font Name "Oleo Script"
+
+Parisienne
+  Copyright (c) 2012 by Brian J. Bonislawsky DBA Astigmatic (AOETI)
+
+Fraunces
+  Copyright 2018 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces)
+
+Instrument Serif
+  Copyright 2022 The Instrument Serif Project Authors (https://github.com/Instrument/instrument-serif)
+
+Grenze Gotisch
+  Copyright 2020 The Grenze Gotisch Project Authors (https://github.com/Omnibus-Type/Grenze-Gotisch)
+
+Jersey 10
+  Copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jersey)
+
+Rubik Vinyl
+  Copyright 2020 The Rubik Filtered Project Authors (https://https://github.com/NaN-xyz/Rubik-Filtered)
+
+Danfo
+  Copyright 2023 The Danfo Project Authors (https://github.com/Afrotype/danfo)
 
 ======================================================================
 SIL OPEN FONT LICENSE 1.1

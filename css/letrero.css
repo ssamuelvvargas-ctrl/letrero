@@ -89,10 +89,10 @@ h1{margin:0;background:var(--aviso-fondo);color:var(--aviso-letra);font:400 clam
 /* La cinta de secciones */
 .mesa{display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--mesa)}
 .tiras{background:var(--cinta);display:flex}
-.tiras button{flex:1 1 auto;min-height:48px;color:#fff;font-weight:600;font-size:clamp(12.5px,3.7vw,15px);border-radius:0;padding:0 1px}
-.tiras button[aria-selected=true]{background:var(--mesa);color:var(--tinta);font-weight:800}
+.tiras button{flex:1 1 0;display:grid;justify-items:center;align-content:center;gap:2px;min-height:52px;color:#fff;font-weight:600;font-size:clamp(10.5px,2.95vw,12.5px);line-height:1.1;border-radius:0;padding:0}
+.tiras button[aria-selected=true]{background:var(--mesa);color:var(--tinta);font-weight:700}
 .tiras button:focus-visible{outline-offset:-4px}
-.tiras svg{display:none;width:24px;height:24px}
+.tiras svg{display:block;width:21px;height:21px}
 [role=tabpanel]{overflow-y:auto;overscroll-behavior:contain;padding:16px 16px 28px;display:flex;flex-direction:column;gap:16px}
 [role=tabpanel]>*{flex:none}
 #zona-letra,#con-lineas,[data-fuente]{display:flex;flex-direction:column;gap:12px}
@@ -231,6 +231,14 @@ details textarea{margin-bottom:8px}
 .paleta{display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,44px);grid-auto-columns:44px;gap:4px;overflow-x:auto;margin:0 -16px;padding:2px 16px 8px;scrollbar-width:thin}
 .paleta button{width:44px;height:44px;border-radius:9px;font-size:26px;line-height:1;display:grid;place-items:center}
 .paleta button[aria-pressed=true]{background:var(--tinta)}
+/* Frases listas para tocar, en una sola fila que se desliza */
+.ideas{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}
+.ideas::-webkit-scrollbar{display:none}
+.ideas button{flex:none;min-height:40px;padding:0 13px;border-radius:20px;background:var(--relleno);font-size:14px;font-weight:600;white-space:nowrap}
+.ideas button[aria-pressed=true]{background:var(--tinta);color:var(--mesa)}
+.tira.cuatro{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible;margin:0;padding:6px 0 4px}
+#p-ganchos{gap:24px}
+#p-ganchos .marca{align-items:flex-start;padding:4px 0}
 #nota-segun .emo{font-size:18px;letter-spacing:2px;display:block;margin-top:4px;line-height:1.5}
 #ir-dibujos{align-self:flex-start}
 #segun button{padding:4px 3px;white-space:nowrap}
@@ -259,12 +267,17 @@ details textarea{margin-bottom:8px}
   .tiempo{font-size:15px}
   .mesa{grid-template:minmax(0,1fr)/76px minmax(0,1fr)}
   .tiras{flex-direction:column;gap:4px;padding:10px 6px;overflow-y:auto;scrollbar-width:none}
-  .tiras button{flex:none;display:grid;justify-items:center;align-content:center;gap:4px;min-height:clamp(50px,9.4dvh,66px);padding:4px 0;border-radius:12px;font-size:12.5px;line-height:1.1}
+  .tiras button{flex:none;gap:4px;min-height:clamp(48px,8.4dvh,64px);padding:4px 0;border-radius:12px;font-size:12.5px;line-height:1.1}
   .tiras button[aria-selected=true]{font-weight:700;background:var(--campo);color:var(--sobre-campo)}
-  .tiras svg{display:block}
+  .tiras svg{width:24px;height:24px}
   [role=tabpanel]{padding:20px 20px 32px;gap:20px}
   .saltos{flex-wrap:wrap;margin:0 -20px -10px;padding:16px 20px 10px}
+  .ideas{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
+  .ideas button{min-height:36px;padding:0 12px;font-size:13.5px}
+  #p-ganchos{container-type:inline-size}
+  @container (max-width:360px){.ideas button:nth-child(n+5){display:none}}
   .tira,.tira.doble{display:grid;grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:12px 10px;overflow:visible;margin:0;padding:4px 0 6px}
+  .tira.cuatro{grid-template-columns:repeat(4,minmax(0,112px))}
   .paleta{grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(auto-fill,44px);grid-auto-rows:44px;max-height:244px;overflow:hidden auto;margin:0;padding:2px 0}
 }
 /* Al lado del chat o en una ventana mediana: todo el ancho es para la letra y los botones van debajo */

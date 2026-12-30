@@ -6,14 +6,15 @@ La letra de tus canciones en ventanas, notas adhesivas, terminal, neón y más. 
 
 1. **Canción:** pega un link de YouTube, elige una canción o un video tuyo, o usa Spotify con cuenta regresiva.
 2. **Letra:** se busca sola en [LRCLIB](https://lrclib.net). También puedes pegarla o marcar los tiempos tocando.
-3. **Estilos, fuentes y efectos:** 57 estilos, 74 tipos de letra (o los tuyos) y 94 efectos. Uno, varios o todos, mezclados en la misma pantalla o por turnos, y 12 combinaciones listas.
-4. **Transiciones:** 30 formas de entrar y 24 de salir (difuminado, fundido, disuelve, se quema…), 11 movimientos y 14 cambios de pantalla.
+3. **Estilos, fuentes y efectos:** 65 estilos, 100 tipos de letra (o los tuyos) y 120 efectos. Uno, varios o todos, mezclados en la misma pantalla o por turnos, y 18 combinaciones listas.
+4. **Transiciones:** 30 formas de entrar y 24 de salir (difuminado, fundido, disuelve, se quema…), 11 movimientos y 15 cambios de pantalla.
 5. **Dibujos según la letra:** si una línea dice «amanecer», sale su emoji y un amanecer detrás; si dice «lluvia», llueve. Se pueden cambiar o quitar línea por línea.
 6. **Fondo:** un color, una imagen o un video, que se puede difuminar u oscurecer, con la letra en el centro o en cualquier lugar.
 7. **Con la mano:** toca una tarjeta en la pantalla para moverla, agrandarla, girarla o cambiarle el diseño.
 8. **Con la música:** la página encuentra el ritmo de tu archivo (con YouTube o Spotify se marca tocando) y las tarjetas, el fondo y los efectos lo siguen. La línea que suena va adelante y el coro sale más grande y con otro color.
-9. **Grabar:** video vertical, cuadrado u horizontal. El pedazo se elige arrastrando las dos pestañas de la línea de tiempo. Donde el navegador lo permite, se arma cuadro por cuadro, sin tirones.
-10. **Seguir en otro equipo:** un link lleva la letra, los estilos y los cambios.
+9. **Ganchos:** una frase desde el primer cuadro, el aviso del coro con 3, 2, 1, un golpe cuando llega, barra de avance, frase de despedida con tu usuario y un final que se funde con el comienzo para que el video se repita sin corte.
+10. **Grabar:** video vertical, cuadrado u horizontal. El pedazo se elige arrastrando las dos pestañas de la línea de tiempo. Donde el navegador lo permite, se arma cuadro por cuadro, sin tirones.
+11. **Seguir en otro equipo:** un link lleva la letra, los estilos y los cambios.
 
 La letra se arregla sola para que se lea: separa las frases que vienen pegadas en los subtítulos, quita las marcas ♪, baja las mayúsculas corridas, parte las líneas largas y agranda lo que quedaría muy chico.
 

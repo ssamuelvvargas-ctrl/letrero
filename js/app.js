@@ -123,6 +123,7 @@
     pintaFondo();
     pintaLetra();
     pintaRitmo();
+    pintaGanchos();
     resumen();
     notaSonido();
   };
@@ -132,16 +133,18 @@
   const conYt = () => fuente === 'youtube' && musica instanceof LT.YouTube;
   let vista = LT.formatos['9:16'], ytAlto = false;
   /* En pausa, al tocar un efecto o una entrada se ve dos segundos en acción. */
-  let ensayo = 0;
-  const ensaya = () => { if (!quieto.matches) ensayo = performance.now(); };
-  const pinta = (t, ens) => {
-    const f = vista, m = grabando ? grabando.m : musica, desde = t >= p.inicio - 0.03 ? p.inicio : 0, quieta = !grabando && !(musica && musica.sonando);
+  let ensayo = 0, ensayoDe = null, ensayoDura = 2.3;
+  const ensaya = () => { if (!quieto.matches) { ensayo = performance.now(); ensayoDe = null; ensayoDura = 2.3; } };
+  /* Lo mismo, pero corriendo la canción en silencio desde el segundo `t`: para ver una frase, el golpe del coro o el final. */
+  const ensayaDesde = (t, dura) => { if (!musica || musica.sonando || grabando || cuenta) return; saltar(t); if (!quieto.matches) { ensayo = performance.now(); ensayoDe = t; ensayoDura = dura; } };
+  const pinta = (t, ens, vivo) => {
+    const f = vista, m = grabando ? grabando.m : musica, desde = t >= p.inicio - 0.03 ? p.inicio : 0, tg = Math.max(t, desde), quieta = !vivo && !grabando && !(musica && musica.sonando);
     if (quieta) {
       // en pausa se muestra la línea ya completa, no a medio entrar
       const l = preparado(desde).lineas, k = Math.max(0, LT.buscar(l, Math.max(t, desde))), x = l[k];
       t = ens == null ? Math.max(t, x.t + Math.min(Math.max(1.1, x.voz * 0.85), (x.fin - x.t) * 0.9)) : Math.min(x.t + ens, x.fin - 0.02);
     }
-    LT.cuadro(c, lienzo, { ...f, S: lienzo.width / f.W, t: Math.max(t, desde), p, listo: preparado(desde), foto, fotoId: 'f' + fotoId, video: videoActual(), junta: !!f.hueco, version, total: totalCancion(), nivel: m ? m.nivel() : 0, espectro: m && m.espectro ? m.espectro() : null, ritmo: ritmo(), rastro: !grabando, fijo: quieta && ens == null, quieta: quieta ? v => manos.esLa(v) : null });
+    LT.cuadro(c, lienzo, { ...f, S: lienzo.width / f.W, t: Math.max(t, desde), p, listo: preparado(desde), foto, fotoId: 'f' + fotoId, video: videoActual(), junta: !!f.hueco, version, total: totalCancion(), nivel: m ? m.nivel() : 0, espectro: m && m.espectro ? m.espectro() : null, ritmo: ritmo(), rastro: !grabando, fijo: quieta && ens == null, quieta: quieta ? v => manos.esLa(v) : null, tramo: [p.inicio, hastaDonde()], tg, guardaPrimero: !!grabando });
     if (!grabando) manos.sigue();
   };
   /* Dónde va el video dentro de un campo de `an` por `al` pixeles. YouTube pide al menos 200 por 200. */
@@ -153,7 +156,7 @@
     let x = lado / 2, y = alto / 2;
     // si alrededor no caben tarjetas, el video se corre y todo el espacio queda de un lado
     const nada = alto < 56 && lado < 110;
-    if (!nada && y < 110 && x < 170) { if (alto >= lado * 0.6) y = alto; else x = 0; }
+    if (!nada && y < (p.verTitulo || p.firma ? 164 : 110) && x < 170) { if (alto >= lado * 0.6) y = alto - (p.firma ? Math.min(alto * 0.3, Math.min(an, al) * 0.084) : 0); else if (y < 110) x = 0; }
     return { x, y, w, h, nada, chico: Math.max(y, alto - y) < 130 && Math.max(x, lado - x) < 170 };
   };
   const ajustar = () => {
@@ -187,7 +190,7 @@
     if (!r.width) return;
     k.width = r.width * dpr;
     k.height = r.height * dpr;
-    const g = k.getContext('2d'), total = Math.max(1, totalCancion()), x = t => 6 + (r.width - 12) * lim(t / total), fin = p.dura ? Math.min(total, p.inicio + p.dura) : total, a = x(p.inicio), b = Math.max(a + 2, x(fin)), picos = musica && musica.ritmo && musica.ritmo.picos;
+    const g = k.getContext('2d'), total = Math.max(1, totalCancion()), x = t => 6 + (r.width - 12) * lim(t / total), fin = Math.min(total, hastaDonde() || total), a = x(p.inicio), b = Math.max(a + 2, x(fin)), picos = musica && musica.ritmo && musica.ritmo.picos;
     g.scale(dpr, dpr);
     g.fillStyle = getComputedStyle($('todo').querySelector('.campo')).color;
     if (picos) {
@@ -209,6 +212,8 @@
     }
     g.globalAlpha = 1;
     for (const l of p.lineas) if (l.t != null && l.texto) g.fillRect(x(l.t + p.desfase) - 0.75, 41, 1.5, 4);
+    // debajo de las líneas, una raya por cada vez que suena el coro
+    if (totalCancion()) for (const q of preparado(0).hallados) g.fillRect(x(q.t0), 43, Math.max(2, x(q.t1) - x(q.t0)), 3);
     for (const q of [a, b]) g.fillRect(q - 1, 13, 2, 26);
     $('tope-a').style.left = a + 'px';
     $('tope-b').style.left = b + 'px';
@@ -242,7 +247,7 @@
   let arrastrando = false;
   barra.addEventListener('input', () => { arrastrando = true; saltar(+barra.value); });
   barra.addEventListener('change', () => { arrastrando = false; });
-  const saltar = t => { if (cuenta) paraCuenta(); musica.ir(t); sucio = true; if (!grabando) pintaTiempo(t); };
+  const saltar = t => { if (cuenta) paraCuenta(); musica.ir(t); ensayo = 0; sucio = true; if (!grabando) pintaTiempo(t); };
 
   /* 1:05, 65 o 1:05.5 */
   const leeMinuto = s => {
@@ -920,23 +925,32 @@
   /* Combinaciones listas: estilos, letra, efectos y transiciones que van bien juntos. Lo de la persona queda guardado. */
   const minisCo = {}, CAMPOS_CO = ['estilos', 'letras', 'efectos', 'entran', 'salen', 'mueven'];
   /* Las que guarda la persona llevan además cómo salen, el tamaño y lo demás que escogió. */
-  const CAMPOS_MIA = [...CAMPOS_CO, 'pal', 'color', 'fondo', 'unico', 'juntos', 'cada', 'caso', 'tamano', 'ajusta', 'lugar', 'fuerza', 'modoEfectos', 'segun', 'baila', 'enfoca', 'coro', 'borroso', 'oscuro'];
+  const CAMPOS_MIA = [...CAMPOS_CO, 'pal', 'color', 'fondo', 'unico', 'juntos', 'cada', 'caso', 'tamano', 'ajusta', 'lugar', 'fuerza', 'modoEfectos', 'segun', 'baila', 'enfoca', 'coro', 'borroso', 'oscuro', ...Object.keys(LT.sinGanchos)];
   let mias = [];
   try { mias = (JSON.parse(localStorage.getItem('letrero:mias')) || []).filter(x => x && x.id && Array.isArray(x.estilos)); } catch { /* sin permiso para leer */ }
   const guardaMias = () => { try { localStorage.setItem('letrero:mias', JSON.stringify(mias)); return true; } catch { return false; } };
   const copia = x => JSON.parse(JSON.stringify(x)), combosTodos = () => [...mias, ...LT.combos];
+  const losGanchos = () => JSON.stringify(Object.fromEntries(Object.keys(LT.sinGanchos).map(k => [k, p[k]])));
+  let deCombo = '', ganchosAntes = null;
   const ponCombo = x => {
     const b = minisCo[x.id].b, antes = b.getBoundingClientRect().top;
     recuerdaLoMio();
     if (x.mia) {
-      for (const k of CAMPOS_MIA) if (x[k] !== undefined) p[k] = copia(x[k]);
+      for (const k of CAMPOS_MIA) if (x[k] !== undefined && !((k === 'gEntrada' || k === 'gCierre') && p[k])) p[k] = copia(x[k]);
       p.estilos = p.estilos.filter(i => LT.estilos[i]);
       if (!p.estilos.length) p.estilos = LT.estilosMezcla.slice();
       p.letras = p.letras.filter(i => LT.letras.some(l => l.id === i));
       if (p.fondo === 'foto' && !foto && !videoActual()) p.fondo = 'color';
+      deCombo = '';
     } else {
       Object.assign(p, { unico: false, juntos: true, modoEfectos: 'juntos', caso: '', color: x.color, pal: { ...x.pal } });
       for (const k of CAMPOS_CO) p[k] = x[k].slice();
+      // sus ganchos, sin tocar las frases que ya escribió la persona; los de la combinación anterior se van con ella
+      if (deCombo && deCombo === losGanchos()) Object.assign(p, ganchosAntes);
+      ganchosAntes = JSON.parse(losGanchos());
+      const g = typeof x.ganchos === 'function' ? x.ganchos(new Date()) : x.ganchos || {};
+      for (const k in g) if (!((k === 'gEntrada' || k === 'gCierre') && p[k])) p[k] = g[k];
+      deCombo = x.ganchos ? losGanchos() : '';
     }
     refresca();
     $('p-estilos').scrollTop += b.getBoundingClientRect().top - antes;      // aparece «Volver a lo que tenía» arriba: la fila no se mueve del dedo
@@ -1080,9 +1094,9 @@
 
   /* Una combinación al azar, para descubrir lo que hay. Lo de la persona queda guardado. */
   let antesDeSorpresa = null;
-  const COSAS = ['estilos', 'unico', 'juntos', 'pal', 'letras', 'caso', 'efectos', 'modoEfectos', 'entran', 'salen', 'mueven', 'color', 'fondo'];
+  const COSAS = ['estilos', 'unico', 'juntos', 'pal', 'letras', 'caso', 'efectos', 'modoEfectos', 'entran', 'salen', 'mueven', 'color', 'fondo', ...Object.keys(LT.sinGanchos)];
   const recuerdaLoMio = () => { if (!antesDeSorpresa) antesDeSorpresa = JSON.parse(JSON.stringify(Object.fromEntries(COSAS.map(k => [k, p[k]])))); $('volver-mio').hidden = false; };
-  const refresca = () => { activo = p.estilos[0]; pintaEstilos(); pintaFuentes(); pintaEfectos(); cambia(); };
+  const refresca = () => { activo = p.estilos[0]; pintaEstilos(); pintaFuentes(); pintaEfectos(); pintaGanchos(); cambia(); };
   $('sorpresa').onclick = () => {
     const uno = l => l[Math.floor(Math.random() * l.length)], baraja = l => l.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]), suerte = x => Math.random() < x;
     recuerdaLoMio();
@@ -1090,7 +1104,7 @@
     p.estilos = baraja([...new Set([...LT.gruposEstilo.map(x => uno(x[1])), ...baraja(LT.ordenEstilos).slice(0, 3)])]);
     p.pal = Object.fromEntries(LT.ordenEstilos.map(id => [id, Math.floor(Math.random() * LT.estilos[id].paletas.length)]));
     p.letras = suerte(0.55) ? [] : baraja(LT.letras.map(x => x.id)).slice(0, 4);
-    p.efectos = [uno(grupos['Con la música']), uno(grupos['Cae y flota']), ...(suerte(0.5) ? [uno(grupos['Cambio de pantalla'])] : []), ...(suerte(0.45) ? [uno(grupos.Luces)] : []), ...(suerte(0.35) ? [uno(grupos['Cámara y pantalla'])] : [])];
+    p.efectos = [uno(grupos['Con la música']), uno(grupos['Cae y flota']), ...(suerte(0.5) ? [uno(grupos['Cambio de pantalla'])] : []), ...(suerte(0.45) ? [uno(grupos.Luces)] : []), ...(suerte(0.35) ? [uno(grupos['Cámara y pantalla'])] : []), ...(suerte(0.22) ? [uno(grupos['La letra de fondo'])] : [])];
     Object.assign(p, { unico: false, juntos: true, modoEfectos: 'juntos', caso: '', entran: suerte(0.35) ? [] : baraja(Object.keys(LT.entradas)).slice(0, 4), salen: suerte(0.35) ? [] : baraja(Object.keys(LT.salidas)).slice(0, 4), mueven: suerte(0.55) ? [] : [uno(Object.keys(LT.movimientos))], color: Math.floor(Math.random() * LT.colores.length) });
     refresca();
     ensaya();
@@ -1294,6 +1308,80 @@
   $('compas').addEventListener('click', ev => { if (ev.detail === 0) tocaCompas(); });
   $('sin-compas').onclick = () => { p.pulso = null; pintaRitmo(); cambia({ sinMinis: true }); };
 
+  /* ---------- Ganchos ---------- */
+  /* Lo que hay ahora mismo: cuándo sale cada cosa en el pedazo elegido. */
+  const planAhora = mas => { const l = preparado(p.inicio); return { l, g: LT.planGanchos({ ...p, ...mas }, { ...l, gan: null }, [p.inicio, hastaDonde()], p.baila ? ritmo() : null) }; };
+  const veEntrada = () => ensayaDesde(p.inicio, p.gTiempo + 0.6), veCierre = () => { const { g } = planAhora(); if (g && g.cierre) ensayaDesde(g.cierre.t0 - 0.3, g.fin - g.cierre.t0 + 0.28); }, veCoro = () => { const { g } = planAhora({ gGolpe: true, gCuenta: true }); if (g && g.golpes.length) { const a = p.gCuenta && g.cuentas.length ? g.cuentas[0].ts[0].t - 0.2 : g.golpes[0] - 0.5; ensayaDesde(Math.max(p.inicio, a), g.golpes[0] - Math.max(p.inicio, a) + (p.gGolpe ? 2.3 : 0.6)); } };
+  const minisFo = {}, corta = s => { let r = ''; for (const w of s.split(/\s+/)) { if (r && (r + ' ' + w).length > 16) break; r = r ? r + ' ' + w : w; } return r.replace(/\s+\S{1,2}$/, ''); };
+  for (const [id, x] of Object.entries(LT.formasGancho)) minisFo[id] = muestra($('tira-forma'), x.nombre, 232, () => { p.gForma = id; if (!p.gEntrada.trim() && !p.gCierre.trim()) p.gEntrada = LT.ideasGancho(p).entrada[0]; pintaGanchos(); cambia({ sinMinis: true }); veEntrada(); });
+  const pintaFormas = () => { const t = corta(p.gEntrada.trim() || LT.ideasGancho(p).entrada[0]); for (const id in minisFo) LT.muestraFrase(minisFo[id].cv, id, t); };
+  const pintaIdeas = (caja, lista, campo, ver) => caja.replaceChildren(...lista.map(x => { const b = document.createElement('button'); b.type = 'button'; b.textContent = x; b.setAttribute('aria-pressed', p[campo] === x); b.onclick = () => { p[campo] = p[campo] === x ? '' : x; pintaGanchos(); cambia({ sinMinis: true }); if (p[campo]) ver(); }; return b; }));
+  const pintaGanchos = () => {
+    const id = LT.ideasGancho(p), pon = (i, v) => { if (document.activeElement !== i || i.value.trim() !== v) i.value = v; };
+    pon($('g-entrada'), p.gEntrada);
+    pon($('g-cierre'), p.gCierre);
+    pon($('g-firma'), p.firma);
+    $('g-entrada').placeholder = id.entrada[0];
+    $('g-cierre').placeholder = id.cierre[0];
+    $('g-cuenta').checked = p.gCuenta;
+    $('g-golpe').checked = p.gGolpe;
+    $('g-repite').checked = p.gRepite;
+    pulsa($('g-tiempo'), p.gTiempo);
+    pulsa($('g-barra'), p.gBarra);
+    for (const x in minisFo) minisFo[x].b.setAttribute('aria-pressed', x === p.gForma && !!(p.gEntrada.trim() || p.gCierre.trim()));
+    $('nota-forma').hidden = p.gForma !== 'portada' || !p.gEntrada.trim();
+    $('g-ninguno').hidden = !LT.hayGanchos(p);
+    $('nota-ganchos').textContent = LT.hayGanchos(p) ? 'Toca reproducir para verlos en tu pedazo. Aquí abajo cambias o quitas cada uno.' : 'Detalles para que quien vea tu video se quede hasta el final. Salen solo en el pedazo que grabas.';
+    if (panel !== 'ganchos' || !musica) return;
+    pintaIdeas($('ideas-entrada'), id.entrada, 'gEntrada', veEntrada);
+    pintaIdeas($('ideas-cierre'), id.cierre, 'gCierre', veCierre);
+    pintaFormas();
+    LT.pideFuentes(Object.values(LT.formasGancho).flatMap(x => x.fuentes)).then(nueva => { if (nueva) pintaFormas(); });
+    const { l } = planAhora(), fin = hastaDonde(), todos = preparado(0).hallados, van = l.hallados.filter(x => x.t0 > p.inicio - 0.3 && x.t0 < fin - 1);
+    $('g-coro').hidden = !todos.length;
+    $('nota-golpe').textContent = !todos.length ? 'En esta letra no encontré un coro que se repita, así que no hay qué avisar.' : van.length ? `En tu pedazo el coro llega en ${van.map(x => LT.reloj(x.t0)).join(' y ')}.` : 'El coro queda por fuera del pedazo que vas a grabar.';
+    $('nota-repite').textContent = 'El final se funde con el comienzo' + (ritmo() && p.dura ? ' y el pedazo termina a tiempo con la canción.' : ', para que lo vean dos veces.');
+  };
+  $('g-todos').onclick = () => {
+    const id = LT.ideasGancho(p);
+    Object.assign(p, { gEntrada: p.gEntrada.trim() || id.entrada[0], gCuenta: true, gGolpe: true, gBarra: p.gBarra || 'linea', gCierre: p.gCierre.trim() || id.cierre[0], gRepite: true });
+    pintaGanchos();
+    cambia({ sinMinis: true });
+    resumen();
+    veEntrada();
+  };
+  $('g-ninguno').onclick = () => { Object.assign(p, LT.sinGanchos, { gForma: p.gForma, gTiempo: p.gTiempo }); pintaGanchos(); cambia({ sinMinis: true }); resumen(); };
+  /* Mientras se escribe, la pantalla se queda en el momento de esa frase. */
+  for (const [id, campo, ver] of [['g-entrada', 'gEntrada', veEntrada], ['g-cierre', 'gCierre', veCierre]]) {
+    const i = $(id), mira = () => { if (musica.sonando) return; const { g } = planAhora(); if (campo === 'gEntrada') saltar(p.inicio); else if (g && g.cierre) saltar(g.cierre.t0 + 0.05); };
+    i.addEventListener('input', () => { p[campo] = i.value.replace(/\s+/g, ' ').replace(/^ /, ''); mira(); pintaGanchos(); cambia({ sinMinis: true, corrido: campo }); });
+    i.addEventListener('focus', () => { if (p[campo].trim()) mira(); });
+    i.addEventListener('change', () => { p[campo] = i.value = i.value.trim(); if (p[campo]) ver(); });
+    i.addEventListener('keydown', ev => { if (ev.key === 'Enter') i.blur(); });
+  }
+  $('g-firma').oninput = ev => { p.firma = ev.target.value.trim(); $('firma').value = p.firma; cambia({ sinMinis: true, corrido: 'firma' }); };
+  $('g-tiempo').onclick = ev => { const v = +ev.target.dataset.v; if (!v) return; p.gTiempo = v; pintaGanchos(); cambia({ sinMinis: true }); veEntrada(); };
+  $('g-barra').onclick = ev => { const v = ev.target.dataset.v; if (v == null) return; p.gBarra = v; pintaGanchos(); cambia({ sinMinis: true }); };
+  $('g-cuenta').onchange = ev => { p.gCuenta = ev.target.checked; pintaGanchos(); cambia({ sinMinis: true }); if (p.gCuenta) veCoro(); };
+  $('g-golpe').onchange = ev => { p.gGolpe = ev.target.checked; pintaGanchos(); cambia({ sinMinis: true }); if (p.gGolpe) veCoro(); };
+  $('g-repite').onchange = ev => { p.gRepite = ev.target.checked; pintaGanchos(); cambia({ sinMinis: true }); resumen(); if (p.gRepite) { const f = hastaDonde(); if (f > p.inicio + 5) ensayaDesde(f - 1.6, 1.58); } };
+  /* Mueve el comienzo para que el coro llegue pronto. Al tocarlo otra vez prueba con el siguiente. */
+  let cualCoro = -1;
+  $('g-coro').onclick = () => {
+    const total = totalCancion(), l = preparado(0), n = l.hallados.length, picos = musica && musica.ritmo && musica.ritmo.picos;
+    if (!n || !total) return;
+    // primero el que suena más fuerte
+    const fuerza = x => { if (!picos) return 0; const a = Math.floor(x.t0 / total * picos.length), b = Math.max(a + 1, Math.floor(x.t1 / total * picos.length)); let s = 0; for (let k = a; k < b && k < picos.length; k++) s += picos[k]; return s / (b - a); };
+    if (cualCoro < 0) cualCoro = l.hallados.reduce((m, x, k) => (fuerza(x) > fuerza(l.hallados[m]) * 1.12 ? k : m), 0); else cualCoro = (cualCoro + 1) % n;
+    const x = l.hallados[cualCoro % n], r = ritmo(); let paso = r ? 60 / r.bpm : 0.75; while (paso < 0.46) paso *= 2;
+    // que alcancen la frase de entrada y el 3, 2, 1
+    const antes = Math.max(3.4, 3 * paso + 0.4 + (p.gEntrada.trim() ? p.gTiempo : 0.4)), linea = l.lineas.filter(q => !q.intro && q.t <= x.t0 - antes + 0.12 && q.t > x.t0 - antes - 5).pop(), t = Math.max(0, linea ? linea.t - 0.12 : x.t0 - antes);
+    if (p.dura && t + p.dura < Math.min(total, x.t1 + 0.6)) p.dura = Math.min(60, Math.ceil(Math.min(total, x.t1 + 1) - t));
+    ponInicio(t);
+    pintaGanchos();
+    aviso(`Empieza en ${escribeMinuto(p.inicio)}, y el coro llega en ${LT.reloj(x.t0)}.` + (n > 1 ? ' Toca otra vez para probar con otro.' : ''), 6000);
+  };
+
   /* ---------- Las tarjetas, con la mano ---------- */
   let pausaPedida = 0;       // YouTube tarda un momento en parar
   const listaDisenos = $('tarjeta-estilo');
@@ -1311,6 +1399,9 @@
     listo: () => { cambia({ sinMinis: true }); pintaTarjeta(); },
     dibuja: () => { sucio = true; },
     edita: () => editaTarjeta(),
+    // tocar la frase del comienzo o la del final lleva a cambiarla
+    frase: q => { const f = LT.fraseEn; return !grabando && !cuenta && f && Math.abs(q.x - f.x) < f.w / 2 + 2 * U && Math.abs(q.y - f.y) < f.h / 2 + 2 * U ? f.cual : null; },
+    cambiaFrase: cual => { if (musica.sonando) { pausaPedida = performance.now(); musica.pausar(); botonPlay(); } manos.elige(null); enGrande(false); irA('ganchos'); const i = $('g-' + cual); i.scrollIntoView({ block: 'center' }); i.focus({ preventScroll: true }); },
     elegida: v => { document.body.classList.toggle('con-tarjeta', !!v); $('tarjeta').hidden = !v; sucio = true; if (v) { listaDisenos.value = v.id; pintaTarjeta(); } }
   });
   const pintaTarjeta = () => { $('tarjeta').querySelector('[data-t=auto]').hidden = !manos.tieneMano(); };
@@ -1352,7 +1443,15 @@
     $('nota-audio').textContent = 'El video se arma cuadro por cuadro, con el sonido de tu archivo: sale sin tirones y puedes seguir en otra pestaña mientras tanto.';
   };
   const notaVieja = () => { $('nota-audio').textContent = !LT.puedeGrabar() ? 'Este navegador no puede grabar video. Abre la página en Chrome, Edge o Safari.' : musica instanceof LT.Archivo ? 'Se graba solo el cuadro de la letra, con el sonido de tu archivo. No cambies de pestaña mientras graba.' : fuente === 'archivo' ? 'El video saldrá sin sonido, porque falta elegir el archivo de tu canción.' : 'El video sale sin sonido, porque la canción no se puede grabar desde ' + (fuente === 'youtube' ? 'YouTube' : 'Spotify') + '. Agrégasela después en TikTok, Instagram o tu editor, desde el minuto que elegiste.'; };
-  const hastaDonde = () => { const total = totalCancion(); return p.dura ? Math.min(total || 1e9, p.inicio + p.dura) : total; };
+  /* Hasta dónde llega el pedazo. Si se va a repetir y se sabe el ritmo, termina en compases enteros para que el golpe siga parejo. */
+  const hastaDonde = () => {
+    const total = totalCancion(), fin = p.dura ? Math.min(total || 1e9, p.inicio + p.dura) : total, r = p.gRepite && p.dura && fin < total - 0.05 ? ritmo() : null;
+    if (!r || r.golpes.length < 9) return fin;
+    const g = r.golpes, k = g.findIndex(x => x >= p.inicio - 0.06), per = 60 / r.bpm, n = Math.max(1, Math.round((fin - p.inicio) / per / 4)) * 4;
+    if (k < 0) return fin;
+    for (const m of [n, n - 4]) { const t = p.inicio + (k + m < g.length ? g[k + m] - g[k] : m * per); if (m > 0 && t <= total + 0.01) return t; }
+    return fin;
+  };
   const resumen = () => {
     pulsa($('formato'), p.formato);
     pulsa($('dura'), p.dura);
@@ -1394,7 +1493,7 @@
     despierta(true);
     try {
       if (oido) for (let k = 8; k > 0; k--) { oido.mide(desde - k / 30); mide.nivel(); }
-      const r = await LT.hazPelicula({ lienzo, desde, hasta, fps: 30, sonido, avance: dice, sigue: () => grabando === yo && !yo.alto, pinta: t => { if (oido) oido.mide(t); pinta(t); } });
+      const r = await LT.hazPelicula({ lienzo, desde, hasta, fps: 30, sonido, seguido: p.gRepite, avance: dice, sigue: () => grabando === yo && !yo.alto, pinta: t => { if (oido) oido.mide(t); pinta(t); } });
       if (r && !await seAbre(r.video, hasta - desde)) throw new Error('no se abre');
       if (r) muestraVideo(r); else { cierraGrabacion(); aviso('Paré el video.'); }
       return true;
@@ -1435,6 +1534,7 @@
     grabando.m.pausar();
     if (!grabando.conSonido) grabando.m.cerrar();
     grabando = null;
+    LT.olvidaPrimero();
     $('grabando').hidden = true;
     $('grabar').disabled = false;
     ajustar();
@@ -1495,7 +1595,10 @@
       return x;
     });
     r.verTitulo = r.verTitulo !== false;
-    for (const [k, a, z] of [['tamano', 0.7, 1.3], ['fuerza', 0.4, 1.6], ['cada', 1, 8], ['baila', 0, 2], ['color', 0, LT.colores.length - 1], ['borroso', 0, 1], ['oscuro', 0, 1]]) if (k in r) r[k] = Number.isInteger(n[k]) && k !== 'tamano' && k !== 'fuerza' && k !== 'borroso' && k !== 'oscuro' ? Math.round(lim(r[k], a, z)) : lim(r[k], a, z);
+    if (!LT.formasGancho[r.gForma]) delete r.gForma;
+    if (!['', 'linea', 'partes', 'borde'].includes(r.gBarra)) delete r.gBarra;
+    for (const k of ['gEntrada', 'gCierre']) if (k in r) r[k] = r[k].slice(0, 60);
+    for (const [k, a, z] of [['tamano', 0.7, 1.3], ['fuerza', 0.4, 1.6], ['cada', 1, 8], ['baila', 0, 2], ['color', 0, LT.colores.length - 1], ['borroso', 0, 1], ['oscuro', 0, 1], ['gTiempo', 2, 4]]) if (k in r) r[k] = Number.isInteger(n[k]) && k !== 'tamano' && k !== 'fuerza' && k !== 'borroso' && k !== 'oscuro' ? Math.round(lim(r[k], a, z)) : lim(r[k], a, z);
     if (r.calidad !== 1080) r.calidad = 720;
     return { v: 4, p: r, fuente: ['archivo', 'youtube', 'spotify'].includes(e.fuente) ? e.fuente : 'archivo', yt: texto(e.yt, 200), sp: texto(e.sp, 300), spDura: texto(e.spDura, 8), total: num(e.total, 1, 36000) || 210, nombreAudio: texto(e.nombreAudio, 160), esMuestra: !!e.muestra };
   };
@@ -1531,6 +1634,7 @@
     if (v === 'fondo') pintaCoro();
     if (v === 'cancion' || v === 'letra') pintaLlevar();
     if (v === 'efectos') pintaRitmo();
+    if (v === 'ganchos') pintaGanchos();
     guarda();
   };
   /* Botones para saltar de grupo en grupo dentro de una sección larga. */
@@ -1581,9 +1685,11 @@
       return;
     }
     const ens = ensayo ? (ya - ensayo) / 1000 : 9;
-    if (ens < 2.3 && !m.sonando) { pinta(t, Math.max(0, ens)); sucio = true; } else if (m.sonando || sucio) {
+    if (ens < ensayoDura && !m.sonando) { ensayoDe == null ? pinta(t, Math.max(0, ens)) : pinta(ensayoDe + Math.max(0, ens), null, true); sucio = true; } else if (m.sonando || sucio) {
       sucio = false;
       ensayo = 0;
+      // para ver cómo queda la vuelta, el pedazo se repite mientras se está en Ganchos o en Grabar
+      if (m.sonando && p.gRepite && (panel === 'ganchos' || panel === 'grabar') && musica instanceof LT.Archivo && t >= hastaDonde() && t < hastaDonde() + 0.4) { musica.ir(p.inicio); return; }
       pinta(t);
       pintaTiempo(t);
       if (panel === 'letra' && m.sonando && !marcando) {
@@ -1692,6 +1798,7 @@
     pintaLetra();
     pintaSegun();
     pintaRitmo();
+    pintaGanchos();
     resumen();
     notaSonido();
     irA(e && e.panel && $('p-' + e.panel) ? e.panel : 'estilos');

@@ -90,7 +90,13 @@ const Letrero = window.Letrero = {};
       lapiz|Shadows Into Light Two|400|Lápiz|1
       garabato|Reenie Beanie|400|Garabato|1.38
       historieta|Gloria Hallelujah|400|Historieta|.88
-      rayada|Rock Salt|400|Rayada|.64`,
+      rayada|Rock Salt|400|Rayada|.64
+      grafitero|Sedgwick Ave Display|400|Grafitero|.92
+      brocha|Knewave|400|Brocha|.93
+      barrio|Barrio|400|De barrio|.85
+      carnaval|Bahiana|400|Carnaval|1.12
+      cartavieja|Homemade Apple|400|Carta vieja|.77
+      protesta|Protest Riot|400|Pancarta|.92`,
     cursiva: `lobster|Lobster|400|Rótulo|1
       baile|Dancing Script|700|Baile|1.22
       playa|Pacifico|400|Playa|.96
@@ -98,7 +104,11 @@ const Letrero = window.Letrero = {};
       firma|Satisfy|400|Firma|1.14
       cafeteria|Yellowtail|400|Cafetería|1.2
       gala|Great Vibes|400|Gala|1.38
-      fina|Sacramento|400|Fina|1.42`,
+      fina|Sacramento|400|Fina|1.42
+      ochentera|Mr Dafoe|400|Ochentera|1.15
+      panaderia|Leckerli One|400|Panadería|.97
+      retrodulce|Oleo Script|700|Retro dulce|1.04
+      paris|Parisienne|400|París|1.09`,
     gruesa: `titan|Titan One|400|Redonda gruesa|1
       moderna|Poppins|800|Moderna|.94
       urbana|Montserrat|900|Urbana|.92
@@ -116,7 +126,17 @@ const Letrero = window.Letrero = {};
       sabor|Shrikhand|400|Con sabor|.95
       pesada|Bowlby One|400|Pesada|.84
       ancha|Unbounded|800|Ancha|.82
-      cuadrada|Rubik Mono One|400|Cuadrada|.66`,
+      cuadrada|Rubik Mono One|400|Cuadrada|.66
+      gomita|Cherry Bomb One|400|Gomita|1.03
+      rosquilla|Bagel Fat One|400|Rosquilla|.95
+      malvavisco|DynaPuff|700|Malvavisco|.88
+      compacta|Gasoek One|400|Compacta|.86
+      concierto|Dela Gothic One|400|Concierto|.89
+      derretida|Climate Crisis|400|Derretida|.77
+      feria|Ranchers|400|Feria|.94
+      masa|Matemasie|400|Masa|.84
+      deportiva|Saira Extra Condensed|900|Deportiva|1.14
+      galeria|Syne|800|De galería|.72`,
     clasica: `abril|Abril Fatface|400|Elegante|1
       revista|Playfair Display|900|Revista|1
       editorial|DM Serif Display|400|Editorial|1.06
@@ -124,7 +144,10 @@ const Letrero = window.Letrero = {};
       teatro|Limelight|400|Teatro|.95
       vaquera|Rye|400|Vaquera|.92
       gotica|UnifrakturCook|700|Gótica|1
-      pirata|Pirata One|400|Pirata|1.16`,
+      pirata|Pirata One|400|Pirata|1.16
+      cuerpo|Fraunces|900|Con cuerpo|1.01
+      portada|Instrument Serif|400|De portada|1.1
+      medieval|Grenze Gotisch|900|Medieval|1.09`,
     digital: `elite|Special Elite|400|Máquina de escribir|1
       mono|JetBrains Mono|700|Código|1
       pixel|Pixelify Sans|400|Píxel|1
@@ -135,7 +158,8 @@ const Letrero = window.Letrero = {};
       tablero|Audiowide|400|Tablero|.9
       disco|Righteous|400|Disco|1
       rayas|Monoton|400|Tres rayas|.86
-      veloz|Faster One|400|Veloz|.92`,
+      veloz|Faster One|400|Veloz|.92
+      ochobits|Jersey 10|400|Ocho bits|1.24`,
     efecto: `volumen|Bungee Shade|400|Con volumen|.72
       caja3d|Rampart One|400|Caja 3D|.92
       pintura|Rubik Wet Paint|400|Pintura fresca|.95
@@ -143,7 +167,9 @@ const Letrero = window.Letrero = {};
       espuma|Rubik Bubbles|400|Espuma|.94
       danada|Rubik Glitch|400|Dañada|.94
       terror|Creepster|400|Terror|1.04
-      goteo|Nosifer|400|Goteo|.66`
+      goteo|Nosifer|400|Goteo|.66
+      calcomania|Rubik Vinyl|400|Calcomanía|.92
+      buseta|Danfo|400|Buseta|.84`
   }, AJUSTE = {};
   LT.letras = [];
   for (const [grupo, tabla] of Object.entries(TABLA)) for (const fila of tabla.split('\n')) {
@@ -168,9 +194,9 @@ const Letrero = window.Letrero = {};
     };
   };
   /* Estos solo se entienden en letras grandes y pocas palabras. */
-  const ADORNO = new Set('gala,fina,cafeteria,firma,garabato,rayada,gotica,pirata,rayas,volumen,caja3d,pintura,danada,terror,goteo,chicle,veloz,vaquera,teatro,cuadrada,arcade'.split(','));
+  const ADORNO = new Set('gala,fina,cafeteria,firma,garabato,rayada,gotica,pirata,rayas,volumen,caja3d,pintura,danada,terror,goteo,chicle,veloz,vaquera,teatro,cuadrada,arcade,cartavieja,buseta,medieval,calcomania,derretida,paris,masa,ochentera'.split(','));
   /* Las cursivas y la gótica en mayúsculas corridas no se entienden: van como una frase normal. */
-  const SIN_MAYUS = new Set('lobster,baile,playa,pincel,firma,cafeteria,gala,fina,gotica'.split(','));
+  const SIN_MAYUS = new Set('lobster,baile,playa,pincel,firma,cafeteria,gala,fina,gotica,ochentera,panaderia,retrodulce,paris,cartavieja,medieval'.split(','));
   LT.sinMayusculas = fam => SIN_MAYUS.has(fam);
   LT.may = (texto, f) => (SIN_MAYUS.has(f && f.fam) ? texto : texto.toLocaleUpperCase('es'));
   /* Alto de un renglón de cada tipo, con tildes y colas, medido en tamaños de letra: los de adorno necesitan más aire para no encimarse. */
@@ -218,7 +244,7 @@ const Letrero = window.Letrero = {};
   LT.quitaLetra = id => { const x = porId.get(id); if (!x) return; document.fonts.delete(x.cara); porId.delete(id); LT.letras.splice(LT.letras.indexOf(x), 1); };
   /* Los que hacen falta para dibujar este proyecto. */
   LT.fuentesDe = (p, todos) => {
-    const r = [...(p.letras || [])];
+    const r = [...(p.letras || []), ...(LT.fuentesGancho ? LT.fuentesGancho(p) : [])];
     for (const id of todos ? Object.keys(LT.estilos) : [...p.estilos, ...p.lineas.map(l => l.estilo).filter(Boolean)]) r.push(...((LT.estilos[id] || {}).fuentes || []));
     return r;
   };

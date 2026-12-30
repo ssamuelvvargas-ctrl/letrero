@@ -12,7 +12,7 @@
     estilos: LT.estilosMezcla.slice(), cada: 4, unico: false, juntos: true,
     efectos: ['barras', 'polvo'], modoEfectos: 'juntos', fuerza: 1,
     pal: {}, letras: [], caso: '', entran: [], salen: [], mueven: [], tamano: 1, lugar: 'libre', fondo: 'estilo', color: 0, borroso: 0, oscuro: 0,
-    verTitulo: true, firma: '', segun: 'todo', ajusta: true, baila: 1, enfoca: true, coro: true, pulso: null,
+    verTitulo: true, firma: '', segun: 'todo', ajusta: true, baila: 1, enfoca: true, coro: true, pulso: null, ...LT.sinGanchos,
     formato: '9:16', calidad: 720
   });
 
@@ -69,9 +69,9 @@
     const cortes = [];
     r.forEach((l, k) => { if (k && l.t - (cortes.length ? cortes[cortes.length - 1] : -9) >= 3.5) cortes.push(l.t); });
     // el coro: del primer segundo al último de cada vez que se canta
-    const coros = [];
-    if (p.coro !== false) LT.buscaCoro(r).forEach(k => { const l = r[k], u = coros[coros.length - 1]; l.coro = true; if (u && u.k === k - 1) { u.k = k; u.t1 = l.fin; } else coros.push({ t0: l.t, t1: l.fin, k }); });
-    return { lineas: r, tramos, letra, cortes, coros, escenas: LT.ponTemas(r, p.segun) };
+    const hallados = [];
+    LT.buscaCoro(r).forEach(k => { const l = r[k], u = hallados[hallados.length - 1]; l.coro = p.coro !== false; if (u && u.k === k - 1) { u.k = k; u.t1 = l.fin; } else hallados.push({ t0: l.t, t1: l.fin, k }); });
+    return { lineas: r, tramos, letra, cortes, hallados, coros: p.coro !== false ? hallados : [], escenas: LT.ponTemas(r, p.segun) };
   };
 
   /* ---------- El coro ---------- */
@@ -160,10 +160,19 @@
     c.restore();
   });
 
-  /* Dibuja un cuadro. `listo` viene de LT.preparar y `cv` es el lienzo de `c`. */
+  /* Los emojis que más salen en toda la letra y las reacciones que le van. */
+  const emojisDe = listo => {
+    if (listo.emo) return listo.emo;
+    const n = new Map();
+    for (const l of listo.lineas) { const d = LT.dibujosDe(l.texto, l.dib); if (d) d.iconos.forEach(x => n.set(x.x, (n.get(x.x) || 0) + 1)); }
+    return (listo.emo = { emojis: [...n].sort((a, b) => b[1] - a[1]).slice(0, 6).map(x => x[0]), suben: LT.reaccionesDe(listo.lineas) });
+  };
+
+  /* Dibuja un cuadro. `listo` viene de LT.preparar y `cv` es el lienzo de `c`.
+     `tramo` es el pedazo que se graba y `tg`, el segundo real de la canción (en pausa, `t` se corre para ver la línea completa). */
   LT.cuadro = (c, cv, o) => {
     const { W, H, S, t, p, listo, nivel = 0, mini = false } = o;
-    if (o.rastro) LT.enPantalla = [];      // dónde quedó cada tarjeta, para poder tocarlas
+    if (o.rastro) { LT.enPantalla = []; LT.fraseEn = null; }      // dónde quedó cada cosa, para poder tocarla
     c.setTransform(S, 0, 0, S, 0, 0);
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
@@ -184,6 +193,7 @@
     for (let j = ahora; j >= 0 && t - lineas[j].t < 3.2; j--) golpes.push({ s: Math.max(0, t - lineas[j].t), n: lineas[j].n + 2 });
     base.golpes = golpes;
     base.texto = lineas[ahora].texto;
+    base.linea = lineas[ahora].n;
     let q = -1;
     while (q < listo.cortes.length - 1 && listo.cortes[q + 1] <= t + 1e-4) q++;
     // en pausa no se deja la pantalla a medio cambiar
@@ -202,10 +212,17 @@
     base.coro = listo.coros.reduce((v, x) => Math.max(v, suave((t - x.t0 + 0.2) / 0.5) * suave((x.t1 + 0.25 - t) / 0.5)), 0);
     base.rastro = !!o.rastro;
     base.quieta = o.quieta;
+    if (usa.some(id => id === 'emojis' || id === 'reacciones')) Object.assign(base, emojisDe(listo));
+    // los ganchos: la frase del comienzo, el aviso del coro, la barra y el final
+    const tg = o.tg == null ? t : o.tg, gan = mini ? null : LT.planGanchos(p, listo, o.tramo, p.baila ? o.ritmo : null);
+    base.propia = !junta && !LT.estilos[tramo.id].suelto;
+    base.tapas = gan ? LT.zonasGancho(c, base, gan) : null;
+    base.tg = tg;
 
     // cámara
     let mx = 0, my = 0, mg = 0, mz = 1;
     for (const id of usa) if (LT.efectos[id].clase === 'camara') { const m = LT.efectos[id].mueve({ ...base, t }, z); mx += m.x; my += m.y; mg += m.g; mz *= m.z; }
+    if (gan && !o.fijo) mz *= LT.empujonGancho(gan, tg);
     c.save();
     if (mz !== 1 || mx || my || mg) {
       c.fillStyle = '#000';
@@ -246,7 +263,27 @@
       ef.dibuja(c, { ...base, t }, z, cv);
       c.restore();
     }
+    if (!gan) return;
+    LT.pintaGanchos(c, base, gan, tg, o.fijo);
+    // la vuelta: el final se funde con el primer cuadro, para que al repetirse no se note el corte
+    if (gan.vuelta && !o.sinVuelta && !o.fijo) vuelve(c, cv, o, gan, tg);
   };
+  let primero = { clave: '', cv: null };
+  const vuelve = (c, cv, o, gan, tg) => {
+    const clave = `${o.version}|${cv.width}x${cv.height}|${gan.clave}|${o.fotoId || ''}`, copia = quien => { const k = primero.cv || (primero.cv = LT.lienzo(1, 1)); if (k.width !== cv.width || k.height !== cv.height) { k.width = cv.width; k.height = cv.height; } quien(k, k.getContext('2d')); primero.clave = clave; };
+    if (o.guardaPrimero && tg < gan.ini + 0.02) return copia((k, g) => { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'copy'; g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-over'; });
+    const u = lim((tg - gan.fin + gan.vuelta) / (gan.vuelta - 0.034));
+    if (!(u > 0) || tg > gan.fin + 0.05) return;
+    if (primero.clave !== clave) copia((k, g) => LT.cuadro(g, k, { ...o, t: gan.ini, tg: gan.ini, sinVuelta: true, rastro: false, quieta: null, espectro: null, nivel: 0 }));
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = suave(u);
+    c.globalCompositeOperation = 'source-over';
+    c.drawImage(primero.cv, 0, 0);
+    c.restore();
+  };
+  /* Al cerrar la grabación se suelta esa copia. */
+  LT.olvidaPrimero = () => { if (primero.cv) primero.cv.width = primero.cv.height = 1; primero = { clave: '', cv: null }; };
 
   /* ---------- Letra: leer y escribir ---------- */
   const seg = (h, m, s, f) => (+h || 0) * 3600 + (+m) * 60 + (+s) + (f ? +('0.' + f) : 0);
