@@ -59,7 +59,7 @@
   /* ================= Subtítulo que salta ================= */
   const planoSalta = (c, e, l) => { const f = e.letra('urbana', 900, l.n), q = plano(c, e, l.texto, f, 74, 40, 9.2, 1.26, 0.2); return { f, q }; };
   objetos.salta = {
-    mide(c, e, l) { const { q } = planoSalta(c, e, l); return { w: q.ancho + 5 * U, h: q.alto + 3.4 * U, tam: q.tam }; },
+    mide(c, e, l) { const { q } = planoSalta(c, e, l), T = q.tam, larga = Math.max(...q.pal.map(w => 2 * Math.abs(w.cx) + (w.w + T * 0.4) * 1.12)); return { w: Math.max(q.ancho + 3 * U, larga + 2 * U), h: q.alto + 3.4 * U, tam: T }; },
     pinta(c, e, l, o) {
       const { f, q } = planoSalta(c, e, l), P = e.pal, ts = cuando(l.texto, o.voz * 0.95), T = q.tam, z0 = mezcla(0.86, 1, sale(o.s / 0.14));
       let va = -1;
@@ -70,7 +70,7 @@
         const w = q.pal[k], t = ts[k];
         if (!w || !t) return;
         if (!viva) { c.globalAlpha = a0 * (va >= 0 && k > va ? 0.62 : 1); return pon(c, chapa(e, f, T, w.x, w.w, P.tinta, P.borde, 0.22), w.cx, w.cy); }
-        const d = o.s - t.i, z = 1.1 + 0.2 * Math.exp(-d * 9), g = (k % 2 ? 1 : -1) * 0.03;
+        const d = o.s - t.i, z = 1.1 + Math.min(0.2, 9 * U / w.w) * Math.exp(-d * 9), g = (k % 2 ? 1 : -1) * 0.03;
         c.save(); c.translate(w.cx, w.cy); c.rotate(g); c.scale(z, z); c.globalAlpha = a0;
         sombra(c, e.S, 'rgba(0,0,0,.4)', 1.4 * U, 0, 0.7 * U);
         c.fillStyle = P.fichas[k % P.fichas.length]; caja(c, -w.w / 2 - T * 0.2, -T * 0.6, w.w + T * 0.4, T * 1.2, T * 0.26); c.fill(); sinSombra(c);
@@ -122,7 +122,7 @@
 
   /* ================= Adivina la palabra ================= */
   const hacerAdivina = (c, e, l) => {
-    const P = e.pal, f = e.letra('amable', 900, l.n), q = plano(c, e, l.texto, f, 72, 36, 8, 1.3, 0.06), w = 80 * U, h = q.alto + 21 * U, ps = q.pal.map(x => x.x), oculta = clavePal(ps), cy = 3.2 * U;
+    const P = e.pal, f = e.letra('amable', 900, l.n), q = plano(c, e, l.texto, f, 67, 36, 8, 1.3, 0.17), w = 80 * U, h = q.alto + 21 * U, ps = q.pal.map(x => x.x), oculta = clavePal(ps), cy = 3.2 * U;
     const p = pieza('adivina|' + clave(e, l), e.S, w, h, g => {
       sombra(g, e.S, 'rgba(0,0,0,.4)', 3 * U, 0, 1.3 * U);
       g.fillStyle = degradado(g, 0, 0, w * 0.4, h, ...P.panel); caja(g, 0, 0, w, h, 5 * U); g.fill(); sinSombra(g);

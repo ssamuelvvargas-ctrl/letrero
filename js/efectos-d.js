@@ -135,14 +135,14 @@
   /* ================= Cae y flota ================= */
   const SUBEN = ['❤️', '🔥', '😍', '👏', '💜', '🎶'];
   ef.emojis = {
-    nombre: 'Lluvia de emojis', clase: 'encima',
+    nombre: 'Lluvia de emojis', clase: 'detras',
     dibuja(c, e, z) {
       const L = e.emojis && e.emojis.length ? e.emojis : ['❤️', '🎵', '✨', '🔥'], N = Math.round(15 * z * Math.sqrt(e.W * e.H / (1080 * 1920)));
       for (let k = 0; k < N; k++) { const q = corre(e, k, 1221, 0.13, 14 * U, false, 6), p = LT.emoji(e.S, L[k % L.length], (6 + Math.round(q.p * 3) * 2) * U, false); if (p) pon(c, p, q.x, q.y, Math.sin(e.t * (0.8 + q.p) + k) * 0.6, 1 + 0.1 * golpe(e), 0.96); }
     }
   };
   ef.reacciones = {
-    nombre: 'Reacciones que suben', clase: 'encima',
+    nombre: 'Reacciones que suben', clase: 'detras',
     dibuja(c, e, z) {
       const { W, H, t } = e, L = e.suben && e.suben.length ? e.suben : SUBEN, por = 3.2 * z * (1 + 0.9 * (e.coro || 0)), vida = 3.1;
       for (let k = Math.max(0, Math.floor((t - vida) * por)); k <= t * por; k++) {
