@@ -448,7 +448,7 @@
   }, 7 * U);
   const pintaNeon = (c, e, l, q, X, Y, s, voz) => {
     const P = e.pal, { W, H } = e, forma = ((l.n % 3) + 3) % 3, luz = k => {
-      const d = s - q.palabras[k].a * voz * 0.92;
+      const d = LT.haceDe(l, k, q.palabras.length, s, () => s - q.palabras[k].a * voz * 0.92);
       if (d < 0) return 0;
       if (d < 0.26) return azar(l.n, k, Math.floor(d * 30)) > 0.42 ? 1 : 0.15;
       return azar(l.n, k, Math.floor(e.t * 9)) > 0.985 ? 0.4 : 1;
@@ -685,11 +685,11 @@
     });
     return { palabras: salida, f, filas: mejor.filas.length };
   });
-  const pintaGigante = (c, e, q, s, voz, W, invertida, fondo, tinta) => {
+  const pintaGigante = (c, e, l, q, s, voz, W, invertida, fondo, tinta) => {
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
-    for (const w of q.palabras) {
-      const d = s - w.a * voz * 0.9;
+    for (const [j, w] of q.palabras.entries()) {
+      const d = LT.haceDe(l, j, q.palabras.length, s, () => s - w.a * voz * 0.9);
       if (d < 0) continue;
       const k = sale(d / 0.16), inv = w.fila === invertida, m = w.h * 0.11;
       c.save();
@@ -734,7 +734,7 @@
       c.translate(W / 2, eje);
       c.scale(z, z);
       c.translate(-W / 2, -eje);
-      pintaGigante(c, e, q, s, voz, W, invertida, fondo, tinta);
+      pintaGigante(c, e, l, q, s, voz, W, invertida, fondo, tinta);
       c.restore();
     }
   };

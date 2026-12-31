@@ -76,8 +76,10 @@
     sucio = true;
     if (!o.sinMarcas) marcas();
     if (!o.sinMinis) minisPendientes = true;
+    ideasViejas = true;
     anota(o.corrido);
     LT.pideFuentes(LT.fuentesDe(p)).then(nueva => { if (nueva) llegoFuente(); });
+    if (listo && BUSCA[panel]) cuantos(panel);
     guarda();
   };
   /* ---------- Deshacer y rehacer ---------- */
@@ -142,9 +144,9 @@
     if (quieta) {
       // en pausa se muestra la línea ya completa, no a medio entrar
       const l = preparado(desde).lineas, k = Math.max(0, LT.buscar(l, Math.max(t, desde))), x = l[k];
-      t = ens == null ? Math.max(t, x.t + Math.min(Math.max(1.1, x.voz * 0.85), (x.fin - x.t) * 0.9)) : Math.min(x.t + ens, x.fin - 0.02);
+      t = ens == null ? Math.max(t, x.t + (x.ws ? Math.min(Math.max(1.1, x.ws[x.ws.length - 1].i + 0.35), Math.max(0.3, x.fin - x.t - 0.05)) : Math.min(Math.max(1.1, x.voz * 0.85), (x.fin - x.t) * 0.9))) : Math.min(x.t + ens, x.fin - 0.02);
     }
-    LT.cuadro(c, lienzo, { ...f, S: lienzo.width / f.W, t: Math.max(t, desde), p, listo: preparado(desde), foto, fotoId: 'f' + fotoId, video: videoActual(), junta: !!f.hueco, version, total: totalCancion(), nivel: m ? m.nivel() : 0, espectro: m && m.espectro ? m.espectro() : null, ritmo: ritmo(), rastro: !grabando, fijo: quieta && ens == null, quieta: quieta ? v => manos.esLa(v) : null, tramo: [p.inicio, hastaDonde()], tg, guardaPrimero: !!grabando });
+    LT.cuadro(c, lienzo, LT.ultimoCuadro = { ...f, S: lienzo.width / f.W, t: Math.max(t, desde), p, listo: preparado(desde), foto, fotoId: 'f' + fotoId, video: videoActual(), junta: !!f.hueco, version, total: totalCancion(), nivel: m ? m.nivel() : 0, espectro: m && m.espectro ? m.espectro() : null, ritmo: ritmo(), rastro: !grabando, fijo: quieta && ens == null, quieta: quieta ? v => manos.esLa(v) : null, tramo: [p.inicio, hastaDonde()], tg, guardaPrimero: !!grabando });
     if (!grabando) manos.sigue();
   };
   /* Dónde va el video dentro de un campo de `an` por `al` pixeles. YouTube pide al menos 200 por 200. */
@@ -378,9 +380,15 @@
     cambia();
     pintaLetra();
     $('q-letra').value = [p.titulo, p.artista].filter(Boolean).join(' ');
-    if (enClaude || !p.titulo) { if (!p.lineas.length) { irA('letra'); aviso(enClaude ? 'Falta la letra: pégala aquí.' : 'Escribe el nombre de la canción para buscar la letra.', 7000); } return; }
-    if (!p.lineas.length) await buscaSola(mia);
-    if (mia === vuelta && !foto && !videoActual()) caratulaSola(mia);
+    if (enClaude || !p.titulo) {
+      if (p.lineas.length) cuadraSola(); else { irA('letra'); aviso(enClaude ? (puedeOir() ? 'Falta la letra: pégala aquí. No importa si no trae tiempos: la cuadro oyendo tu canción.' : 'Falta la letra: pégala aquí.') : 'Escribe el nombre de la canción para buscar la letra, o pégala.', 9000); }
+      return;
+    }
+    let dicho = {};
+    if (!p.lineas.length) dicho = await buscaSola(mia) || {};
+    if (mia !== vuelta) return;
+    if (p.lineas.length) cuadraSola(dicho);
+    if (!foto && !videoActual()) caratulaSola(mia);
   };
   const buscaSola = async mia => {
     aviso('Buscando la letra…', 20000);
@@ -389,16 +397,19 @@
       if (mia !== vuelta) return;
       pintaResultados(r);
       // de otro artista solo si dura lo mismo: hay muchas canciones con el mismo nombre
-      const buena = r.find(x => x.conTiempo && (x.suya || (total && Math.abs(x.dura - total) < 2.5)));
+      const oye = puedeOir(), sirve = x => x.suya || (total && Math.abs(x.dura - total) < 2.5), buena = r.find(x => x.conTiempo && sirve(x)) || (oye && r.find(sirve));
       if (buena) {
         usaResultado(buena, false);
+        const puse = `Puse la letra de «${buena.titulo}», de ${buena.artista}.`;
         const otra = total && buena.dura && Math.abs(total - buena.dura) > 3;
-        aviso(`Puse la letra de «${buena.titulo}», de ${buena.artista}. ` + (otra ? `Es de la versión de ${LT.reloj(buena.dura)} y ${fuente === 'youtube' ? 'tu video' : 'tu canción'} dura ${LT.reloj(total)}: toca «Aquí empieza a cantar» justo cuando entre la voz. Es solo la primera vez.` : 'Si no es esa, elige otra en Letra.'), otra ? 14000 : 9000);
+        if (oye) return { antes: puse, dura: otra ? buena.dura : 0 };                 // los tiempos los pone oyendo la canción
+        aviso(puse + ' ' + (otra ? `Es de la versión de ${LT.reloj(buena.dura)} y ${fuente === 'youtube' ? 'tu video' : 'tu canción'} dura ${LT.reloj(total)}: toca «Aquí empieza a cantar» justo cuando entre la voz. Es solo la primera vez.` : 'Si no es esa, elige otra en Letra.'), otra ? 14000 : 9000);
       } else {
         irA('letra');
-        aviso(!r.length ? 'No encontré la letra. Prueba escribiendo solo el título, o pégala.' : r.some(x => x.conTiempo) ? 'Encontré varias con ese nombre. Toca la tuya.' : 'Encontré la letra, pero sin tiempos. Elígela y márcalos.', 8000);
+        aviso(!r.length ? 'No encontré la letra. Prueba escribiendo solo el título, o pégala' + (oye ? ', aunque no traiga tiempos: la cuadro oyendo tu canción.' : '.') : r.some(x => x.conTiempo) ? 'Encontré varias con ese nombre. Toca la tuya.' : 'Encontré la letra, pero sin tiempos. Elígela y márcalos.', 8000);
       }
     } catch (e) { if (mia === vuelta) { irA('letra'); aviso(red(e)); } }
+    return null;
   };
   const caratulaSola = async mia => { try { const b = await LT.buscarCaratula(p.titulo, p.artista, () => mia === vuelta && !foto && !videoActual()); if (mia === vuelta && !foto && !videoActual()) await ponFoto(b, true); } catch { /* sin carátula: queda el fondo del estilo */ } };
   const red = e => (e instanceof TypeError ? 'No hay conexión con el buscador. Revisa tu internet.' : e.message);
@@ -429,6 +440,9 @@
     const m = new LT.Archivo(URL.createObjectURL(f), /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name));
     try { await m.lista; } catch (e) { m.cerrar(); return aviso(e.message, 8000); }
     ponFuente('archivo');
+    // lo que llegó en un link trae la letra, pero no la canción: si es la misma, por el nombre o por lo que dura, se sigue con lo que había
+    const llega = musica instanceof LT.Reloj && !esMuestra && !letraSuelta && !p.nombreMismo && p.lineas.some(l => l.texto) && (f.name === nombreAudio || Math.abs(m.total - musica.total) < 2.5);
+    if (llega) p.nombreMismo = f.name + f.size;
     const mia = p.nombreMismo === f.name + f.size;
     cambiando = !mia;
     if (!await ponMusica(m)) return;
@@ -436,10 +450,12 @@
     nombreAudio = f.name;
     $('nombre-audio').textContent = f.name + ', ' + LT.reloj(m.total);
     if (m.video) { quitaVideo(); p.fondo = 'foto'; pintaFondo(); cambia(); }
-    if (mia && p.lineas.length) return;    // la misma canción de antes: se conserva todo lo hecho
+    if (llega) return cuadraSola({ antes: 'Aquí sigue tu letra, con tus estilos.' });
+    if (mia && p.lineas.length) return afina();    // la misma canción de antes: se conserva todo lo hecho
     p.nombreMismo = f.name + f.size;
     const vez = vuelta, sabida = ponCuadrada('archivo:' + p.nombreMismo), d = await LT.leerArchivo(f);
     if (!sabida) return cancionNueva(d);
+    afina();
     if (m.video) { p.fondo = 'foto'; pintaFondo(); cambia(); } else if (d.caratula) await ponFoto(d.caratula, true); else if (!enClaude) caratulaSola(vez);
   };
   $('f-audio').onchange = ev => { ponAudio(ev.target.files[0]); ev.target.value = ''; };
@@ -614,7 +630,7 @@
     return li;
   }));
   /* Lo que se le arregló a una letra para que se pueda leer, dicho en corto. */
-  const arreglada = l => (l.pegadas > 1 && l.mayusculas ? ' Separé las frases que venían pegadas y bajé las mayúsculas.' : l.pegadas > 1 ? ' Separé las frases que venían pegadas.' : l.mayusculas ? ' Venía toda en mayúsculas: la pasé a normal.' : '');
+  const arreglada = l => (l.repetidas ? ' Escribí completo lo que se repite.' : '') + (l.pegadas > 1 && l.mayusculas ? ' Separé las frases que venían pegadas y bajé las mayúsculas.' : l.pegadas > 1 ? ' Separé las frases que venían pegadas.' : l.mayusculas ? ' Venía toda en mayúsculas: la pasé a normal.' : '');
   const usaResultado = (x, dicho) => {
     const l = LT.leerLetra(x.letra, x.artista);
     p.lineas = l.lineas;
@@ -630,6 +646,7 @@
     pintaTiempo(musica.tiempo);
     resumen();
     if (!dicho) return;
+    if (puedeOir()) return cuadraSola({ antes: 'Letra lista.' + arreglada(l), dura: l.conTiempo && x.dura && Math.abs(totalCancion() - x.dura) > 3 ? x.dura : 0 });
     const d = x.dura && totalCancion() && fuente !== 'spotify' ? totalCancion() - x.dura : 0;
     aviso(!l.conTiempo ? 'Esta letra no trae tiempos: márcalos abajo.' : Math.abs(d) > 3 ? `Esta letra es de la versión de ${LT.reloj(x.dura)} y ${fuente === 'youtube' ? 'tu video' : 'tu canción'} dura ${LT.reloj(totalCancion())}. Si va corrida, toca «Aquí empieza a cantar» justo cuando entre la voz.` : 'Letra lista.' + arreglada(l), 8000);
   };
@@ -662,7 +679,8 @@
     cambia();
     pintaLetra();
     irA('letra');
-    aviso((l.conTiempo ? 'Letra lista, con sus tiempos.' : 'Letra lista. Falta marcar los tiempos.') + arreglada(l), 7000);
+    if (puedeOir()) return cuadraSola({ antes: 'Letra lista.' + arreglada(l) });
+    aviso((l.conTiempo ? 'Letra lista, con sus tiempos.' : musica instanceof LT.Reloj && fuente === 'archivo' ? 'Letra lista. Elige el archivo de tu canción y la cuadro sola.' : 'Letra lista. Falta marcar los tiempos.') + arreglada(l), 8000);
   };
   /* Sin archivo ni video no se sabe cuánto dura: al menos hasta la última línea. */
   const alargaReloj = () => {
@@ -678,10 +696,13 @@
   const pintaLetra = () => {
     const hay = p.lineas.some(l => l.texto), sin = hay && !p.lineas.some(l => l.t != null);
     $('sin-tiempos').hidden = !sin;
+    pintaOido();
+    revisaIdeas();
     $('con-lineas').hidden = !hay || sin;
     $('pegar').open = !hay;
     $('desfase').textContent = (p.desfase > 0 ? '+' : p.desfase < 0 ? '−' : '') + String(Math.abs(Math.round(p.desfase * 10) / 10)).replace('.', ',') + ' s';
     const cajaLineas = $('lineas');
+    if ($('una').parentNode !== $('con-lineas')) { $('una').hidden = true; $('con-lineas').append($('una')); }      // la lista se vuelve a armar: los botones no se van con ella
     if (sin || !hay) return cajaLineas.replaceChildren();
     cajaLineas.replaceChildren(...p.lineas.map((l, k) => ({ l, k })).filter(x => x.l.texto).map(({ l, k }) => {
       const li = document.createElement('li'), ir = document.createElement('button'), t = document.createElement('input'), e = document.createElement('label'), s = document.createElement('select');
@@ -701,7 +722,7 @@
       t.value = l.texto;
       t.setAttribute('aria-label', 'Texto de la línea');
       t.onfocus = () => elige(k);
-      t.onchange = () => { l.texto = t.value.trim(); cambia(); if (!l.texto) pintaLetra(); else { muestraDib(d, l); pintaSegun(); } };
+      t.onchange = () => { l.texto = t.value.trim(); delete l.w; cambia(); if (!l.texto) pintaLetra(); else { muestraDib(d, l); pintaSegun(); } if (musica.oido) afina(); };
       e.className = 'elige';
       e.title = 'Estilo de esta línea';
       s.setAttribute('aria-label', 'Estilo de la línea ' + l.texto);
@@ -803,12 +824,120 @@
   const elige = k => {
     elegida = k;
     document.querySelectorAll('#lineas li').forEach(li => li.classList.toggle('elegida', +li.dataset.k === k));
-    const l = p.lineas[k], corto = l && l.texto.length > 34 ? l.texto.slice(0, 32).trimEnd() + '…' : l && l.texto;
-    $('calzar').textContent = l && l.t != null ? `«${corto}» suena justo ahora` : 'Toca una línea para cuadrar la letra con ella';
-    $('calzar').disabled = !(l && l.t != null);
+    // los botones para cuadrarla salen debajo de la línea elegida, donde está el dedo
+    const l = p.lineas[k], li = document.querySelector(`#lineas li[data-k="${k}"]`), u = $('una'), va = !!(li && l && l.t != null);
+    u.hidden = !va;
+    if (va && u.parentNode !== li) { const e = li.querySelector('.dibujos'); e ? li.insertBefore(u, e) : li.append(u); } else if (!va && u.parentNode !== $('con-lineas')) $('con-lineas').append(u);
+    $('calzar').textContent = puedeOir() ? 'Suena justo ahora' : 'Suena justo ahora: mover toda la letra';
   };
   const mueveLetra = d => { p.desfase = Math.round((p.desfase + d) * 100) / 100; cambia({ sinMinis: true }); const m = marcada, y = $('p-letra').scrollTop; pintaLetra(); marca(m); $('p-letra').scrollTop = y; };
   document.querySelectorAll('.ajuste,.correr').forEach(x => { x.onclick = ev => { const d = +ev.target.dataset.mover; if (d) mueveLetra(d); }; });
+  /* ---------- La letra se cuadra sola ----------
+     Con un archivo tuyo, la página oye la voz y le pone los tiempos a la letra, palabra por palabra. De YouTube y Spotify no llega el sonido. */
+  const puedeOir = () => musica instanceof LT.Archivo && !musica.deMuestra && !!musica.archivo && !musica.sordo;
+  /* El sonido completo pesa: se abre una vez, sirve para el ritmo y para la voz, y se suelta. */
+  const abierto = m => {
+    clearTimeout(m.relojSonido);
+    m.relojSonido = setTimeout(() => { m.sonido = null; }, 30000);
+    return m.sonido || (m.sonido = LT.abreSonido(m.archivo, 22050));
+  };
+  let cargaOido = null;
+  const traeOido = () => (LT.oido ? Promise.resolve() : cargaOido || (cargaOido = new Promise((bien, mal) => {
+    const s = document.createElement('script');
+    s.src = document.querySelector('script[src*="js/app.js"]').src.replace('app.js', 'oido.js');
+    s.onload = bien;
+    s.onerror = () => { cargaOido = null; s.remove(); mal(new Error('No pude cargar lo que hace falta para oír la canción. Revisa tu internet.')); };
+    document.head.append(s);
+  })));
+  const oye = m => m.oido || (m.oyendo = m.oyendo || (async () => {
+    try {
+      await traeOido();
+      const r = await LT.escucha(await abierto(m), () => musica === m && !m.callate, v => { m.va = v; pintaVa(); });
+      if (r) m.oido = r;
+      return r;
+    } finally { m.oyendo = null; m.callate = false; clearTimeout(m.relojSonido); m.sonido = null; }
+  })());
+  let trabajo = null;           // lo que se está cuadrando ahora: { antes, m }
+  const pintaVa = () => {
+    if (!trabajo || trabajo.m !== musica) return;
+    const v = Math.round((musica.va || 0) * 100);
+    $('oyendo-v').value = v;
+    $('oyendo-t').textContent = `Oyendo tu canción para cuadrar la letra: ${v} %`;
+    if (!trabajo.callado && trabajo.dicho !== v) { trabajo.dicho = v; aviso(`${trabajo.antes ? trabajo.antes + ' ' : ''}La estoy cuadrando con tu canción… ${v} %`, 20000); }
+  };
+  const pintaOido = () => {
+    const oye = puedeOir(), va = !!trabajo && trabajo.m === musica, hay = p.lineas.some(l => l.texto), con = p.lineas.some(l => l.t != null);
+    $('oyendo').hidden = !va;
+    $('cuadra-sola').hidden = !oye || va;
+    $('nota-sin').textContent = va ? 'Esta letra no trae tiempos: se los estoy poniendo.' : musica && musica.noCalza ? 'No la pude cuadrar sola: casi no se oye la voz, o esta letra es de otra canción. Revísala, o márcala mientras suena.' : oye ? 'Esta letra no trae tiempos. La cuadro oyendo tu canción, o los marcas tú mientras suena.' : 'Esta letra no trae tiempos. Márcalos mientras suena la canción, o repártelos parejo y corrige después.' + (fuente === 'archivo' ? '' : ' Con el archivo de la canción, se cuadra sola.');
+    $('marcar').classList.toggle('fuerte', !oye || !!(musica && musica.noCalza));
+    $('nota-oida').textContent = oye && p.lineas.some(l => l.w) ? 'La cuadré oyendo tu canción. ¿Una línea va corrida? Toca su tiempo y, justo cuando la oigas, «Suena justo ahora»: acomodo también las de al lado.' : '¿Va corrida? Toca el tiempo de una línea y, justo cuando la oigas, «Suena justo ahora».';
+    $('otra-vez').hidden = !(oye && con) || va;
+  };
+  const paraOido = () => { if (musica && musica.oyendo) musica.callate = true; trabajo = null; pintaOido(); };
+  $('oyendo-no').onclick = () => { paraOido(); $('aviso').hidden = true; };
+  const deAhora = () => p.lineas.map(l => ({ texto: l.texto, t: l.t == null ? null : l.t + p.desfase, fija: l.fija }));
+  const ponOido = (lineas, r) => {
+    lineas.forEach((l, k) => { const q = r[k]; if (q.t != null) l.t = q.t; if (q.w) l.w = q.w; else delete l.w; });
+    p.desfase = 0;
+    cambia({ sinMinis: true });
+    const m = marcada, e = elegida, y = $('p-letra').scrollTop;
+    pintaLetra();
+    marca(m);
+    if (e >= 0) elige(e);
+    $('p-letra').scrollTop = y;
+  };
+  /* Oye la canción y cuadra toda la letra. Devuelve si pudo. */
+  const cuadraSola = async (o = {}) => {
+    const m = musica, mio = { m, antes: o.antes || '', callado: o.callado };
+    if (!puedeOir() || marcando || !p.lineas.some(l => l.texto)) { if (o.antes) aviso(o.antes, 6000); return false; }
+    trabajo = mio;
+    m.noCalza = false;
+    const lineas = p.lineas, sigue = () => trabajo === mio && musica === m && p.lineas === lineas;
+    pintaOido();
+    pintaVa();
+    try {
+      const oido = await oye(m);
+      if (!sigue()) return false;
+      if (!oido) throw new Error(m.total < 3 ? 'La canción es muy corta.' : '');
+      const con = lineas.some(l => l.t != null), r = LT.cuadra(oido, o.denuevo ? deAhora().map(l => ({ ...l, t: l.fija ? l.t : null })) : deAhora(), o.cerca ? { cerca: o.cerca, corre: false } : {});
+      trabajo = null;
+      const mal = !r || r.nota < (r.venia ? -0.85 : -0.72);
+      if (mal) {
+        if (!con) m.noCalza = true;
+        pintaOido();
+        if (!o.callado) aviso(con ? (o.antes || 'La letra quedó como venía.') + (o.dura ? ` Es de la versión de ${LT.reloj(o.dura)} y tu canción dura ${LT.reloj(m.total)}: toca «Aquí empieza a cantar» justo cuando entre la voz.` : ' Casi no se oye la voz, así que dejé los tiempos que traía. Si va corrida, toca «Aquí empieza a cantar» justo cuando entre.') : 'No la pude cuadrar sola: casi no se oye la voz, o esa letra es de otra canción. Revísala, o márcala tocando.', 11000);
+        return false;
+      }
+      ponOido(lineas, r.lineas);
+      const c = Math.abs(r.corrio);
+      if (!o.callado) aviso((o.antes ? o.antes + ' ' : '') + (r.venia && c > 0.4 ? `Iba corrida ${String(Math.round(c * 10) / 10).replace('.', ',')} segundos: ya la cuadré con tu canción.` : 'Ya la cuadré con tu canción, palabra por palabra.') + (r.nota < -0.5 && !r.venia ? ' En partes casi no se oye la voz: revísala.' : o.antes && /^Puse/.test(o.antes) ? ' Si no es esa, elige otra en Letra.' : ''), 9000);
+      return true;
+    } catch (e) {
+      if (!sigue()) return false;
+      trabajo = null;
+      m.sordo = m.sordo || !m.oido && !/internet/.test(e.message);       // si el sonido no se deja abrir, no se insiste
+      pintaOido();
+      if (!o.callado) aviso((o.antes ? o.antes + ' ' : '') + (/internet/.test(e.message) ? e.message : lineas.some(l => l.t != null) ? '' : 'No pude oír esa canción aquí: marca los tiempos tocando.'), 8000);
+      return false;
+    }
+  };
+  /* La letra ya tiene tiempos buenos: solo se afina cada línea cerca de donde está. */
+  const afina = async (cerca = 0.45) => (puedeOir() && p.lineas.some(l => l.t != null) && p.lineas.some(l => l.texto && l.t != null && !l.w) || cerca > 0.5 ? cuadraSola({ callado: true, cerca }) : false);
+  /* «Esta línea suena justo ahora»: esa queda clavada y las de al lado se vuelven a buscar. */
+  const clavaAqui = async (k, t) => {
+    const m = musica, lineas = p.lineas, l = lineas[k], antes = l.t + p.desfase;
+    if (!m.oido) aviso('Oyendo tu canción para acomodar las demás…', 20000);
+    let r = null;
+    try { const oido = await oye(m); if (musica !== m || p.lineas !== lineas) return; r = oido && LT.clava(oido, deAhora(), k, t); } catch { r = null; }
+    if (!r) { p.desfase = 0; mueveLetra(t - l.t); return aviso('Listo: toda la letra se movió con esa línea.'); }
+    l.fija = true;
+    const otras = deAhora().filter((x, j) => j !== k && x.texto && r.lineas[j].t != null && Math.abs(r.lineas[j].t - x.t) > 0.3).length;
+    ponOido(lineas, r.lineas);
+    aviso('Listo: esa línea quedó en ' + escribeMinuto(Math.max(0, r.lineas[k].t)) + (otras ? ` y acomodé ${otras} más.` : '.') + (Math.abs(antes - t) < 0.3 ? ' Ya iba casi en su punto.' : ''), 6000);
+  };
+  $('cuadra-sola').onclick = () => cuadraSola();
+  $('otra-vez').onclick = () => cuadraSola({ denuevo: true });
   /* Si el video trae una entrada más larga, basta con decir cuándo suena la primera línea. */
   document.querySelectorAll('[data-empieza]').forEach(b => { b.onclick = () => {
     const l = p.lineas.find(x => x.texto && x.t != null);
@@ -816,21 +945,35 @@
     const t = musica.tiempo - (musica.sonando ? 0.2 : 0);     // lo que uno tarda en reaccionar
     p.desfase = 0;
     mueveLetra(t - l.t);
+    if (puedeOir()) { l.fija = true; aviso('Listo: la primera línea quedó en ' + escribeMinuto(Math.max(0, t)) + '. Acomodo las demás oyendo tu canción…', 20000); return afina(1.1).then(ya => aviso(ya ? 'Listo: acomodé toda la letra desde esa línea.' : 'Listo: moví toda la letra. Si falta un poquito, usa −0,5 y +0,5.', 6000)); }
     aviso('Listo: la primera línea quedó en ' + escribeMinuto(Math.max(0, t)) + '. Si falta un poquito, usa −0,5 y +0,5.');
   }; });
+  /* Un pelo antes o después, solo esa línea. */
+  $('una').onclick = ev => {
+    const d = +ev.target.dataset.una, l = p.lineas[elegida];
+    if (!d || !l || l.t == null) return;
+    l.t = Math.max(0, Math.round((l.t + d) * 100) / 100);
+    l.fija = true;
+    cambia({ sinMinis: true, corrido: 'una' + elegida });
+    const b = document.querySelector(`#lineas li[data-k="${elegida}"] .ir`), t = l.t + p.desfase;
+    if (b) b.textContent = LT.reloj(t);
+    if (!musica.sonando) { saltar(t); ensaya(); } else aviso(`Esa línea sale en ${escribeMinuto(Math.max(0, t))}.`, 2500);
+  };
   $('calzar').onclick = () => {
     const l = p.lineas[elegida];
     if (!l || l.t == null) return;
+    if (puedeOir()) return clavaAqui(elegida, musica.tiempo - (musica.sonando ? 0.2 : 0));
     p.desfase = 0;
     mueveLetra(musica.tiempo - l.t);
     aviso('Listo: toda la letra se movió con esa línea.');
   };
   $('repartir').onclick = () => {
+    paraOido();
     const total = totalCancion() || p.lineas.length * 3;
-    p.lineas = LT.repartir(p.lineas, p.inicio + Math.min(4, total * 0.05), Math.max(p.inicio + 5, total * 0.95));
+    p.lineas = LT.repartir(p.lineas.map(({ w, fija, ...l }) => l), p.inicio + Math.min(4, total * 0.05), Math.max(p.inicio + 5, total * 0.95));
     cambia();
     pintaLetra();
-    aviso('Tiempos repartidos. Para que calce exacto, usa «Volver a marcar tiempos».', 6000);
+    aviso('Tiempos repartidos. Para que calce exacto, usa «Marcar tiempos tocando».', 6000);
   };
   const guardaArchivo = async (nombre, dato) => {
     if (enClaude) {
@@ -861,7 +1004,8 @@
   };
   const empiezaMarcar = async () => {
     if (esMuestra === false && musica instanceof LT.Reloj && fuente === 'archivo') { irA('cancion'); return aviso('Primero elige el archivo de tu canción.'); }
-    const lista = p.lineas.filter(l => l.texto).map(l => ({ ...l, t: null }));
+    paraOido();
+    const lista = p.lineas.filter(l => l.texto).map(({ w, fija, ...l }) => ({ ...l, t: null }));
     marcando = { lista, k: 0, antes: p.lineas, desfase: p.desfase };
     p.lineas = lista;
     p.desfase = 0;
@@ -891,6 +1035,7 @@
     if (!m.k) { p.lineas = m.antes; p.desfase = m.desfase; } else aviso(m.k < m.lista.length ? `Quedaron ${m.k} de ${m.lista.length} líneas con tiempo; las demás no saldrán.` : 'Todas las líneas tienen su tiempo.', 6000);
     cambia();
     pintaLetra();
+    if (m.k >= m.lista.length) afina(0.7);        // el dedo siempre llega un poco tarde: se afina con lo que se oye
   };
   $('marcar').onclick = $('remarcar').onclick = empiezaMarcar;
   $('golpe').addEventListener('pointerdown', ev => { ev.preventDefault(); golpe(); });
@@ -925,7 +1070,7 @@
   /* Combinaciones listas: estilos, letra, efectos y transiciones que van bien juntos. Lo de la persona queda guardado. */
   const minisCo = {}, CAMPOS_CO = ['estilos', 'letras', 'efectos', 'entran', 'salen', 'mueven'];
   /* Las que guarda la persona llevan además cómo salen, el tamaño y lo demás que escogió. */
-  const CAMPOS_MIA = [...CAMPOS_CO, 'pal', 'color', 'fondo', 'unico', 'juntos', 'cada', 'caso', 'tamano', 'ajusta', 'lugar', 'fuerza', 'modoEfectos', 'segun', 'baila', 'enfoca', 'coro', 'borroso', 'oscuro', ...Object.keys(LT.sinGanchos)];
+  const CAMPOS_MIA = [...CAMPOS_CO, 'pal', 'color', 'fondo', 'unico', 'juntos', 'cada', 'caso', 'tamano', 'ajusta', 'lugar', 'fuerza', 'modoEfectos', 'segun', 'baila', 'enfoca', 'coro', 'dirige', 'borroso', 'oscuro', ...Object.keys(LT.sinGanchos)];
   let mias = [];
   try { mias = (JSON.parse(localStorage.getItem('letrero:mias')) || []).filter(x => x && x.id && Array.isArray(x.estilos)); } catch { /* sin permiso para leer */ }
   const guardaMias = () => { try { localStorage.setItem('letrero:mias', JSON.stringify(mias)); return true; } catch { return false; } };
@@ -1094,7 +1239,7 @@
 
   /* Una combinación al azar, para descubrir lo que hay. Lo de la persona queda guardado. */
   let antesDeSorpresa = null;
-  const COSAS = ['estilos', 'unico', 'juntos', 'pal', 'letras', 'caso', 'efectos', 'modoEfectos', 'entran', 'salen', 'mueven', 'color', 'fondo', ...Object.keys(LT.sinGanchos)];
+  const COSAS = CAMPOS_MIA;
   const recuerdaLoMio = () => { if (!antesDeSorpresa) antesDeSorpresa = JSON.parse(JSON.stringify(Object.fromEntries(COSAS.map(k => [k, p[k]])))); $('volver-mio').hidden = false; };
   const refresca = () => { activo = p.estilos[0]; pintaEstilos(); pintaFuentes(); pintaEfectos(); pintaGanchos(); cambia(); };
   $('sorpresa').onclick = () => {
@@ -1110,6 +1255,81 @@
     ensaya();
   };
   $('volver-mio').onclick = () => { if (antesDeSorpresa) Object.assign(p, antesDeSorpresa); antesDeSorpresa = null; $('volver-mio').hidden = true; refresca(); };
+
+  /* ---------- Videos ya armados ----------
+     Seis ideas completas, según de qué habla la letra y qué tan rápida es. Se ven en movimiento, con la canción, la letra y la imagen de la persona. */
+  const usadas = new Map();
+  let ideas = [], ideasDe = '', ideasViejas = true, relojIdeas = 0, cualIdea = 0;
+  const imagenDe = () => !!(foto || (videoActual() && !conYt()));
+  /* Qué pedazo se muestra: cómo entra el coro. Si no hay, el comienzo de la letra. */
+  const trozoIdea = () => {
+    const P = partesDe(), x = P && (P.coros.find(c => c.t0 > 5) || P.coros[0]), l = p.lineas.find(l => l.texto && l.t != null), t = Math.max(0, x ? x.t0 - 2.8 : l ? l.t + p.desfase - 0.4 : 0);
+    return { a: t, dura: Math.max(4, Math.min(7.4, (totalCancion() || 1e9) - t)) };
+  };
+  const armaIdeas = () => {
+    const { a, dura } = trozoIdea(), im = imagenDe(), total = totalCancion();
+    ideasViejas = false;
+    for (const i of ideas) {
+      i.a = a; i.dura = dura; i.v = 'i' + (++relojIdeas); i.quieta = false;
+      i.q = { ...p, ...LT.armaIdea(i.x, im, i.x.vuelta), verTitulo: false, firma: '' };
+      i.listo = LT.preparar(i.q, a, total);
+      LT.pideFuentes(LT.fuentesDe(i.q)).then(nueva => { if (nueva) llegoFuente(); });
+    }
+  };
+  const proponIdeas = () => {
+    const f = LT.formatos[p.formato], r = ritmo(), ancho = f.W > f.H * 1.2;
+    ideas.forEach(i => ojo.unobserve(i.b));
+    $('ideas').replaceChildren();
+    $('ideas').classList.toggle('ancho', ancho);
+    $('ideas').style.setProperty('--forma', `${f.W}/${f.H}`);
+    ideas = LT.propone({ animo: LT.animoDe(p.lineas), bpm: r ? r.bpm : 0, usadas }).map((x, k) => {
+      const i = muestra($('ideas'), x.nombre, 8, () => ponIdea(i)), w = ancho ? 380 : 252;
+      i.cv.width = w;
+      i.cv.height = Math.round(w * f.H / f.W);
+      return Object.assign(i, { x, fase: k * 1.9 });
+    });
+    armaIdeas();
+    marcaIdeas();
+  };
+  /* Las ideas son de esta canción: si cambia la letra o la forma del video, se vuelven a hacer. */
+  const revisaIdeas = () => {
+    const hay = p.lineas.some(l => l.texto && l.t != null), clave = hay ? [p.titulo, p.lineas.length, p.lineas[0].texto, p.formato, LT.animoDe(p.lineas)].join('|') : '';
+    $('zona-ideas').hidden = !hay;
+    document.querySelectorAll('.saltos button').forEach(b => { if (b.textContent === 'Ideas') b.hidden = !hay; });
+    document.querySelectorAll('.a-ideas').forEach(b => { b.hidden = !hay || esMuestra; });
+    if (!hay || panel !== 'estilos') return;
+    const P = partesDe(), coro = !!(P && P.coros.length);
+    $('nota-ideas').textContent = (coro ? 'Así entra tu coro en cada uno.' : 'Así se ve tu letra en cada uno.') + ' Toca el que te guste y después cámbiale lo que quieras.';
+    $('idea-coro').hidden = !preparado(0).hallados.length;
+    if (ideasDe !== clave) { ideasDe = clave; usadas.clear(); proponIdeas(); } else if (ideasViejas) armaIdeas();
+  };
+  const marcaIdeas = () => ideas.forEach(i => i.b.setAttribute('aria-pressed', i.x.estilos.join() === p.estilos.join() && i.q.efectos.join() === p.efectos.join() && i.q.lugar === p.lugar && i.q.fondo === p.fondo));
+  const ponIdea = i => {
+    recuerdaLoMio();
+    const frases = { gEntrada: p.gEntrada, gCierre: p.gCierre }, b = i.b, antes = b.getBoundingClientRect().top;
+    Object.assign(p, LT.armaIdea(i.x, imagenDe(), i.x.vuelta), frases);
+    deCombo = '';
+    refresca();
+    marcaIdeas();
+    $('p-estilos').scrollTop += b.getBoundingClientRect().top - antes;
+    ensayaDesde(i.a, i.dura);
+  };
+  $('mas-ideas').onclick = () => { proponIdeas(); };
+  document.querySelectorAll('.a-ideas').forEach(b => { b.onclick = () => { irA('estilos'); $('p-estilos').scrollTop = 0; }; });
+  /* Se dibuja una por vuelta, y menos seguido si al equipo le cuesta. Si nadie toca nada en un minuto, descansan. */
+  let proximaIdea = 0, ultimaMano = 0;
+  for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(ev, () => { ultimaMano = performance.now(); }, { passive: true, capture: true });
+  const animaIdeas = ya => {
+    if (!ideas.length || ya < proximaIdea || ya - ultimaMano > 60000) return;
+    if (ideasViejas) { if (ya < proximaIdea + 250) return; revisaIdeas(); }
+    const v = ideas.filter(i => i.listo && aLaVista.has(i.b) && !i.quieta);
+    if (!v.length) return;
+    const i = v[cualIdea++ % v.length], f = LT.formatos[p.formato], t0 = performance.now(), t = i.a + (quieto.matches ? Math.min(4.4, i.dura - 0.5) : (ya / 1000 + i.fase) % i.dura);
+    i.quieta = quieto.matches && LT.fuentesListas !== false;
+    LT.cuadro(i.cv.getContext('2d'), i.cv, { ...f, S: i.cv.width / f.W, t, tg: t, p: i.q, listo: i.listo, foto, fotoId: 'f' + fotoId, video: conYt() ? null : videoActual(), version: i.v, total: totalCancion(), nivel: 0, ritmo: ritmo(), rastro: false, fijo: false, tramo: [i.a, i.a + i.dura] });
+    const costo = performance.now() - t0;
+    proximaIdea = ya + (musica.sonando ? 45 : 0) + costo * 1.6;
+  };
 
   /* ---------- Fuentes ---------- */
   const llegoFuente = () => { LT.olvidar(); LT.olvidarAcomodos(); LT.olvidarMezcla(); cambia(); };
@@ -1271,10 +1491,10 @@
   const analiza = async (m, blob) => {
     m.archivo = blob;
     // abrir el sonido completo gasta memoria: en el celular, solo canciones de tamaño normal
-    if (blob.size > (matchMedia('(pointer:coarse)').matches ? 40e6 : 260e6) || m.total > 900) return pintaRitmo();
+    if (blob.size > (matchMedia('(pointer:coarse)').matches ? 40e6 : 260e6) || m.total > 900) { m.sordo = true; pintaOido(); return pintaRitmo(); }
     m.buscando = true;
     pintaRitmo();
-    try { m.ritmo = await LT.analizaRitmo(await LT.abreSonido(blob, 22050), () => musica === m); } catch { m.ritmo = null; }
+    try { m.ritmo = await LT.analizaRitmo(await abierto(m), () => musica === m); } catch { m.ritmo = null; }
     m.buscando = false;
     if (musica !== m) return;
     sucio = true;
@@ -1289,7 +1509,22 @@
     $('compas').classList.toggle('fuerte', !r && !(m && m.buscando));
     $('compas').textContent = toques.length ? `Sigue tocando: ${toques.length}` : r ? 'Marcarlo yo' : 'Marcar el ritmo tocando aquí';
     $('sin-compas').hidden = !suya;
+    pintaDirige();
   };
+  /* ---------- Qué pasa en cada parte ---------- */
+  const partesDe = () => (p.lineas.some(l => l.texto && l.t != null) ? LT.partes(preparado(0), ritmo(), totalCancion()) : null);
+  const pintaDirige = () => {
+    const P = partesDe(), n = P ? P.coros.length : 0, m = P ? P.pausas.length : 0, si = p.dirige !== false, coros = n === 1 ? 'el coro' : `el coro ${n} veces`;
+    $('dirige').checked = si;
+    $('nota-dirige').textContent = !P ? 'Cuando pongas la letra, busco dónde está el coro y qué partes no tienen letra.' : (P.porLetra ? `Encontré ${coros}` : n ? `Encontré ${n} ${n > 1 ? 'partes' : 'parte'} donde la canción sube` : 'No encontré un coro que se repita') + (m ? ` y ${m} ${m > 1 ? 'partes' : 'parte'} sin letra` : '') + (si ? '. Antes del coro la imagen pierde el color; con el coro vuelve de golpe, la pantalla se despeja y todo pega más.' + (m ? ' Cuando nadie canta, sale la carátula con el sonido alrededor.' : '') : '.');
+    $('ver-dirige').hidden = !si || !n;
+    $('ver-pausa').hidden = !si || !m || conYt();
+  };
+  const oyeDesde = t => { if (grabando || cuenta || marcando) return; saltar(Math.max(0, t)); if (!musica.sonando) tocar(); };
+  $('dirige').onchange = ev => { p.dirige = ev.target.checked; pintaDirige(); cambia({ sinMinis: true }); };
+  let cualParte = 0;
+  $('ver-dirige').onclick = () => { const P = partesDe(); if (!P || !P.coros.length) return; oyeDesde(P.coros[cualParte++ % P.coros.length].t0 - 4.5); };
+  $('ver-pausa').onclick = () => { const P = partesDe(); if (P && P.pausas.length) oyeDesde(P.pausas[0].t0 - 2); };
   $('baila').onclick = ev => { const v = ev.target.dataset.v; if (v == null) return; p.baila = +v; pintaRitmo(); cambia({ sinMinis: true }); };
   let relojToques;
   const tocaCompas = () => {
@@ -1367,7 +1602,7 @@
   $('g-repite').onchange = ev => { p.gRepite = ev.target.checked; pintaGanchos(); cambia({ sinMinis: true }); resumen(); if (p.gRepite) { const f = hastaDonde(); if (f > p.inicio + 5) ensayaDesde(f - 1.6, 1.58); } };
   /* Mueve el comienzo para que el coro llegue pronto. Al tocarlo otra vez prueba con el siguiente. */
   let cualCoro = -1;
-  $('g-coro').onclick = () => {
+  $('g-coro').onclick = $('idea-coro').onclick = () => {
     const total = totalCancion(), l = preparado(0), n = l.hallados.length, picos = musica && musica.ritmo && musica.ritmo.picos;
     if (!n || !total) return;
     // primero el que suena más fuerte
@@ -1558,6 +1793,18 @@
     $('resultado').scrollIntoView({ block: 'nearest' });
     aviso('Video listo. Míralo y guárdalo.');
   };
+  /* La portada: lo que se ve ahora, en grande. */
+  $('portada').onclick = async () => {
+    if (grabando || cuenta) return;
+    const f = LT.formatos[p.formato], cv = LT.lienzo(1080 * f.W / Math.min(f.W, f.H), 1080 * f.H / Math.min(f.W, f.H)), g = cv.getContext('2d');
+    LT.cuadro(g, cv, { ...LT.ultimoCuadro, ...f, S: cv.width / f.W, hueco: null, junta: false, video: conYt() ? null : videoActual(), rastro: false, quieta: null, guardaPrimero: false });
+    const b = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.93));
+    cv.width = cv.height = 1;
+    if (!b) return aviso('Este navegador no pudo hacer la imagen.');
+    const n = nombreArchivo() + '-portada.jpg', x = new File([b], n, { type: 'image/jpeg' });
+    if (!enClaude && conDedo && navigator.canShare && navigator.canShare({ files: [x] })) try { return await navigator.share({ files: [x] }); } catch (e) { if (e && e.name === 'AbortError') return; }
+    guardaArchivo(n, b);
+  };
   $('grabar').onclick = grabar;
   $('parar').onclick = paraGrabacion;
   $('guardar').onclick = () => videoListo && guardaArchivo(`${nombreArchivo()}.${videoListo.ext}`, videoListo.video);
@@ -1570,7 +1817,7 @@
   const enLink = b => btoa(b.reduce((s, x) => s + String.fromCharCode(x), '')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), deLink = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0));
   const pasa = async (b, flujo) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(flujo)).arrayBuffer());
   const armaLink = async () => {
-    const lineas = p.lineas.map(l => { const r = { t: l.t, texto: l.texto }; for (const k of ['estilo', 'dib', 'mano']) if (l[k]) r[k] = l[k]; return r; }), n = LT.proyectoNuevo(), suyo = { lineas };
+    const lineas = p.lineas.map(l => { const r = { t: l.t, texto: l.texto }; for (const k of ['estilo', 'dib', 'mano']) if (l[k]) r[k] = l[k]; if (l.fija) r.fija = 1; return r; }), n = LT.proyectoNuevo(), suyo = { lineas };
     for (const k in n) if (k !== 'lineas' && JSON.stringify(p[k]) !== JSON.stringify(n[k])) suyo[k] = p[k];
     suyo.letras = p.letras.filter(id => !/^mia/.test(id));       // las fuentes propias están solo en este navegador
     if (suyo.fondo === 'foto') delete suyo.fondo;
@@ -1591,6 +1838,7 @@
       const x = { t: num(l.t, 0, 36000) ?? null, texto: texto(l.texto, 400) };
       if (LT.estilos[l.estilo]) x.estilo = l.estilo;
       if (l.dib) x.dib = texto(l.dib, 40);
+      if (l.fija) x.fija = true;
       if (Array.isArray(l.mano)) x.mano = l.mano.slice(0, 6).map(v => (v ? Object.fromEntries([['x', 0, 1], ['y', 0, 1], ['z', 0.3, 4], ['g', -4, 4]].map(([k, a, z]) => [k, num(v[k], a, z)]).filter(y => y[1] !== undefined)) : null));
       return x;
     });
@@ -1630,13 +1878,47 @@
   const irA = v => {
     panel = v;
     tiras.forEach(b => { const s = b.id === 't-' + v; b.setAttribute('aria-selected', s); b.tabIndex = s ? 0 : -1; $('p-' + b.id.slice(2)).hidden = !s; });
-    if (v === 'estilos') { minisPendientes = true; ponColores(); }
+    if (v === 'estilos') { minisPendientes = true; ponColores(); revisaIdeas(); }
     if (v === 'fondo') pintaCoro();
     if (v === 'cancion' || v === 'letra') pintaLlevar();
     if (v === 'efectos') pintaRitmo();
+    if (BUSCA[v]) filtra(v);
     if (v === 'ganchos') pintaGanchos();
     guarda();
   };
+  /* ---------- Buscar y ver solo lo elegido ---------- */
+  const puesto = b => b.getAttribute('aria-pressed') === 'true', otros = LT.otrosNombres, texto4 = (...x) => ' ' + LT.simple(x.filter(Boolean).join(' ')).replace(/[^a-z0-9ñ]+/g, ' ');
+  const BUSCA = {
+    estilos: () => [...LT.gruposEstilo.flatMap(([g, ids]) => ids.map(id => [minis[id].b, texto4(LT.estilos[id].nombre, g, otros.estilos[id])])), ...combosTodos().map(x => [minisCo[x.id].b, texto4(x.nombre, 'combinacion lista'), true])],
+    efectos: () => [...LT.gruposEfecto.flatMap(([g, ids]) => ids.map(id => [minisEf[id].b, texto4(LT.efectos[id].nombre, g, otros.efectos[id])])), ...ANIMA.flatMap(([campo, tabla]) => Object.keys(minisAn[campo]).map(id => [minisAn[campo][id].b, texto4(tabla[id] ? tabla[id].nombre : '', { entran: 'entrada transicion', salen: 'salida transicion', mueven: 'movimiento' }[campo]), !id]))],
+    fuentes: () => LT.letras.filter(x => chips[x.id]).map(x => [chips[x.id].b, texto4(x.nombre, (LT.gruposLetra.find(g => g[0] === x.grupo) || [])[1], otros.letras[x.id])])
+  };
+  const cuantos = v => { const solo = $('p-' + v).querySelector('.saltos .solo'), n = BUSCA[v]().filter(([b, , aparte]) => !aparte && puesto(b)).length; solo.textContent = `Elegidos ${n}`; solo.hidden = !n && !puesto(solo); };
+  const filtra = v => {
+    const hoja = $('p-' + v), caja = hoja.querySelector('.saltos'), campo = caja.querySelector('input'), solo = caja.querySelector('.solo'), q = campo.value.trim(), s = puesto(solo), activo = !!q || s, todos = BUSCA[v]();
+    cuantos(v);
+    hoja.classList.toggle('filtrando', activo);
+    let hay = 0;
+    for (const [b, t, aparte] of todos) { const si = !activo || ((!s || (puesto(b) && !aparte)) && (!q || LT.casa(t, q))), d = b.closest('.mia,.propia') || b; d.classList.toggle('fuera', !si); if (activo && si) hay++; }
+    // lo que no es un resultado se aparta mientras se busca: los títulos de grupos vacíos y los demás controles
+    hoja.querySelectorAll('.sin-nada').forEach(x => x.classList.remove('sin-nada'));
+    if (activo) {
+      for (const x of hoja.children) if (x !== caja && !x.classList.contains('sin-hallar') && !todos.some(([b]) => x.contains(b) && !(b.closest('.mia,.propia') || b).classList.contains('fuera'))) x.classList.add('sin-nada');
+      hoja.querySelectorAll('.suma-mia,.suma,.zona-colores').forEach(x => x.classList.add('sin-nada'));
+      for (const h of hoja.querySelectorAll('.titulillo')) { let x = h.nextElementSibling, ve = false; while (x && !x.classList.contains('titulillo')) { if (x.matches('.tira,.rejilla') ? x.querySelector('.mini:not(.fuera)') && ![...x.querySelectorAll('.mini')].every(m => (m.closest('.mia') || m).classList.contains('fuera')) : !x.classList.contains('fuera') && !x.classList.contains('sin-nada')) ve = true; x = x.nextElementSibling; } if (!ve) h.classList.add('sin-nada'); }
+    }
+    let nada = hoja.querySelector('.sin-hallar');
+    if (!nada) { nada = document.createElement('p'); nada.className = 'sin-hallar'; nada.setAttribute('role', 'status'); caja.after(nada); }
+    nada.hidden = !activo || hay > 0;
+    nada.textContent = !activo || hay ? '' : q ? `No encontré «${q}». Prueba con otra palabra, como ${{ estilos: 'papel, celular o neón', efectos: 'lluvia, luces o cine', fuentes: 'cursiva, gruesa o retro' }[v]}.` : 'Todavía no has elegido ninguno.';
+  };
+  for (const v in BUSCA) {
+    const hoja = $('p-' + v), campo = hoja.querySelector('.saltos input'), solo = hoja.querySelector('.saltos .solo'), ve = () => { filtra(v); hoja.scrollTop = 0; };
+    campo.oninput = ve;
+    campo.onkeydown = ev => { if (ev.key === 'Enter') campo.blur(); if (ev.key === 'Escape') { campo.value = ''; ve(); } };
+    solo.onclick = () => { solo.setAttribute('aria-pressed', !puesto(solo)); ve(); };
+  }
+
   /* Botones para saltar de grupo en grupo dentro de una sección larga. */
   document.querySelectorAll('.saltos').forEach(caja => {
     const hoja = caja.closest('[role=tabpanel]'), donde = h => h.getBoundingClientRect().top - hoja.getBoundingClientRect().top - caja.offsetHeight;
@@ -1698,7 +1980,7 @@
         if (k !== ultimaLinea) { ultimaLinea = k; if (!document.activeElement || document.activeElement.type !== 'text') marca(k); }
       }
     }
-    if (panel === 'estilos') avanzaMinis();
+    if (panel === 'estilos') { avanzaMinis(); animaIdeas(ya); }
     if (panel === 'efectos' && ya - ultimoEf > 62 && (!quieto.matches || !ultimoEf)) { ultimoEf = ya; animaEfectos(ya / 1000); }
   };
 
@@ -1814,7 +2096,7 @@
     if (!esMuestra && fuente === 'youtube' && location.protocol !== 'file:' && LT.idYouTube($('yt-link').value)) cargaYt(e.pos || p.inicio);
     Promise.all(LT.archivosFuente.map(([w, f]) => document.fonts.load(`${w} 40px "${f}"`, 'áñA'))).catch(() => {}).then(() => { llegoFuente(); pintaLetra(); });
   };
-  LT.prueba = { estado, saltar: t => saltar(t), get p() { return p; }, get musica() { return musica; }, get vista() { return vista; }, get video() { return videoListo; } };
+  LT.prueba = { estado, saltar: t => saltar(t), get p() { return p; }, get musica() { return musica; }, get vista() { return vista; }, get foto() { return foto; }, get video() { return videoListo; } };
   const hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) hot.snapshot(() => ({ ...estado(), foto: undefined }));
   if (hot && hot.ready) hot.ready(arranca); else arranca((hot && hot.data) || {});

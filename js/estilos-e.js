@@ -75,7 +75,7 @@
       c.translate(0, (1 - k) * -14 * U); c.globalAlpha *= k;
       pon(c, v.p, 0, 0);
       c.translate(-v.w / 2, -v.h / 2 + v.b);
-      const largos = R.slice(1).map((q, j) => Math.hypot(q[0] - R[j][0], q[1] - R[j][1])), total = largos.reduce((a, b) => a + b, 0); let va = total * lim(0.1 + 0.9 * o.s / Math.max(1.2, o.voz * 1.1)), x = R[0][0], y = R[0][1];
+      const largos = R.slice(1).map((q, j) => Math.hypot(q[0] - R[j][0], q[1] - R[j][1])), total = largos.reduce((a, b) => a + b, 0); let va = total * lim(0.1 + 0.9 * o.s / Math.max(1.2, (o.dice || o.voz) * 1.1)), x = R[0][0], y = R[0][1];
       const linea = hasta => { c.beginPath(); c.moveTo(R[0][0] * U, R[0][1] * U); let d = hasta; for (let j = 0; j < largos.length && d > 0; j++) { const u = lim(d / largos[j]); x = mezcla(R[j][0], R[j + 1][0], u); y = mezcla(R[j][1], R[j + 1][1], u); c.lineTo(x * U, y * U); d -= largos[j]; } };
       c.lineCap = c.lineJoin = 'round';
       linea(total); c.strokeStyle = P.ruta + '66'; c.lineWidth = 1.5 * U; c.stroke();
@@ -185,7 +185,7 @@
   objetos.hoja = {
     mide: hacerHoja,
     pinta(c, e, l, o) {
-      const v = hacerHoja(c, e, l), { q } = v, P = e.pal, z = mezcla(0.88, 1, sale(o.s / 0.16)), N = q.palabras.length, k = Math.min(N - 1, Math.floor(o.s / Math.max(0.3, o.voz * 0.85) * N));
+      const v = hacerHoja(c, e, l), { q } = v, P = e.pal, z = mezcla(0.88, 1, sale(o.s / 0.16)), N = q.palabras.length, van = l.ws && l.ws.length === N ? l.ws.filter(w => o.s >= w.i - 0.04).length - 1 : Math.floor(o.s / Math.max(0.3, o.voz * 0.85) * N), k = lim(van, 0, N - 1);
       c.scale(z, z); c.globalAlpha *= lim(o.s / 0.07);
       pon(c, v.p, 0, 0);
       c.translate(-v.w / 2, -v.h / 2);
@@ -580,7 +580,7 @@
   objetos.imanes = {
     mide: acomodaImanes,
     pinta(c, e, l, o) {
-      const { f, q, letras } = acomodaImanes(c, e, l), P = e.pal, dura = Math.min(o.voz * 0.8, letras.length * 0.05 + 0.1);
+      const { f, q, letras } = acomodaImanes(c, e, l), P = e.pal, dura = Math.min((o.dice || o.voz) * 0.8, letras.length * 0.05 + 0.1);
       letras.forEach((v, k) => {
         const s = o.s - dura * k / letras.length; if (s <= 0) return;
         const [luz, col, oscuro] = P.imanes[Math.floor(azar(l.n + 3, k, 961) * P.imanes.length)], b = q.tam * 1.5;

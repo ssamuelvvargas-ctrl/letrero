@@ -9,8 +9,9 @@
 
   /* ---------- Cuándo suena cada palabra ---------- */
   const silabas = s => (s.match(/[aeiouáéíóúüy]+/gi) || [1]).length;
-  /* En segundos desde que empieza la línea, según lo que se demora en cantarse cada una. */
-  const cuando = LT.cuandoSuena = (texto, voz) => {
+  /* En segundos desde que empieza la línea: lo que de verdad se oyó, si se sabe, y si no, según lo que se demora en cantarse cada una. */
+  const cuando = LT.cuandoSuena = (texto, voz, l) => {
+    if (l && l.ws) return l.ws;
     const p = String(texto).split(/\s+/).filter(Boolean), w = p.map(x => silabas(x) + 0.7), T = w.reduce((a, b) => a + b, 0) || 1;
     let a = 0;
     return p.map((x, k) => { const i = a / T * voz; a += w[k]; return { x, i, f: a / T * voz }; });
@@ -61,10 +62,10 @@
   objetos.salta = {
     mide(c, e, l) { const { q } = planoSalta(c, e, l), T = q.tam, larga = Math.max(...q.pal.map(w => 2 * Math.abs(w.cx) + (w.w + T * 0.4) * 1.12)); return { w: Math.max(q.ancho + 3 * U, larga + 2 * U), h: q.alto + 3.4 * U, tam: T }; },
     pinta(c, e, l, o) {
-      const { f, q } = planoSalta(c, e, l), P = e.pal, ts = cuando(l.texto, o.voz * 0.95), T = q.tam, z0 = mezcla(0.86, 1, sale(o.s / 0.14));
+      const { f, q } = planoSalta(c, e, l), P = e.pal, voz = o.dice || o.voz, ts = cuando(l.texto, voz * 0.95, l), T = q.tam, z0 = mezcla(0.86, 1, sale(o.s / 0.14));
       let va = -1;
       ts.forEach((t, k) => { if (o.s >= t.i - 0.02) va = k; });
-      if (o.s > o.voz + 0.12) va = -1;
+      if (o.s > voz + 0.12) va = -1;
       c.scale(z0, z0); c.globalAlpha *= lim(o.s / 0.06);
       const a0 = c.globalAlpha, una = (k, viva) => {
         const w = q.pal[k], t = ts[k];
@@ -95,10 +96,10 @@
   objetos.palabra = {
     mide(c, e, l) { const { q } = planoPalabra(c, e, l); return { w: 84 * U, h: Math.max(27 * U, q.alto + 5 * U), tam: q.tam }; },
     pinta(c, e, l, o) {
-      const { f, texto, q } = planoPalabra(c, e, l), P = e.pal, G = grupos(texto), ts = cuando(texto, o.voz * 0.95), a0 = c.globalAlpha;
+      const { f, texto, q } = planoPalabra(c, e, l), P = e.pal, G = grupos(texto), voz = o.dice || o.voz, ts = cuando(texto, voz * 0.95, l), a0 = c.globalAlpha;
       let k = 0, n = 0, va = 0, ini = 0;
       for (const x of G) { if (ts[n] && o.s >= ts[n].i - 0.03) { va = k; ini = ts[n].i; } n += x.length; k++; }
-      if (o.s < o.voz + 0.08) {
+      if (o.s < voz + 0.08) {
         const t = G[va].join(' '), qq = LT.cuadrar(c, t, { ...f, ancho: 80 * U, alto: 30 * U, max: 23 * U * Math.min(1.12, e.k), min: 6 * U, alt: 1, filas: 1 }), T = qq.tam, w = qq.ancho, d = Math.max(0, o.s - ini), z = mezcla(0.5, 1, rebote(d / 0.2)), g = (azar(l.n + 5, va, 1101) - 0.5) * 0.12, col = P.colores[(va + Math.max(0, l.n)) % P.colores.length];
         c.rotate(g); c.scale(z, z);
         // dos sombras de color que se abren con el golpe
@@ -108,7 +109,7 @@
         pon(c, chapa(e, f, T, t, w, col, P.borde, 0.16, 0.06), 0, 0);
       } else {
         // al terminar queda la frase completa
-        const d = o.s - o.voz - 0.08;
+        const d = o.s - voz - 0.08;
         q.pal.forEach((w, j) => { const s = d - j * 0.025, z = mezcla(0.4, 1, rebote(s / 0.22)); if (s > 0) pon(c, chapa(e, f, q.tam, w.x, w.w, P.colores[(j + Math.max(0, l.n)) % P.colores.length], P.borde, 0.2), w.cx, w.cy, 0, Math.max(0.01, z), lim(s / 0.05)); });
       }
       c.globalAlpha = a0;
@@ -143,7 +144,7 @@
   objetos.adivina = {
     mide: hacerAdivina,
     pinta(c, e, l, o) {
-      const v = hacerAdivina(c, e, l), P = e.pal, a0 = c.globalAlpha, z = mezcla(0.7, 1, rebote(o.s / 0.28)), ts = cuando(l.texto, o.voz), sabe = v.oculta >= 0 && ts[v.oculta] ? Math.max(Math.min(0.9, o.voz * 0.7), ts[v.oculta].i) : 0.4, d = o.s - sabe;
+      const v = hacerAdivina(c, e, l), P = e.pal, a0 = c.globalAlpha, z = mezcla(0.7, 1, rebote(o.s / 0.28)), voz = o.dice || o.voz, ts = cuando(l.texto, voz, l), sabe = v.oculta >= 0 && ts[v.oculta] ? Math.max(l.ws ? 0.35 : Math.min(0.9, voz * 0.7), ts[v.oculta].i) : 0.4, d = o.s - sabe;
       c.scale(z, z); c.globalAlpha = a0 * lim(o.s / 0.08);
       pon(c, v.p, 0, 0);
       // el reloj que se vacía hasta que la cantan
@@ -191,7 +192,7 @@
   objetos.sopa = {
     mide: hacerSopa,
     pinta(c, e, l, o) {
-      const v = hacerSopa(c, e, l), P = e.pal, a0 = c.globalAlpha, z = mezcla(0.8, 1, rebote(o.s / 0.26)), ts = cuando(l.texto, o.voz).filter(t => /[\p{L}\p{N}]/u.test(t.x));
+      const v = hacerSopa(c, e, l), P = e.pal, a0 = c.globalAlpha, z = mezcla(0.8, 1, rebote(o.s / 0.26)), ts = cuando(l.texto, o.dice || o.voz, l).filter(t => /[\p{L}\p{N}]/u.test(t.x));
       c.scale(z, z); c.globalAlpha = a0 * lim(o.s / 0.08);
       pon(c, v.p, 0, 0);
       c.translate(-v.w / 2 + 3 * U, -v.h / 2 + 10 * U);
@@ -229,7 +230,7 @@
   objetos.raspa = {
     mide: hacerRaspa,
     pinta(c, e, l, o) {
-      const v = hacerRaspa(c, e, l), P = e.pal, a0 = c.globalAlpha, z = mezcla(0.75, 1, rebote(o.s / 0.26)), zw = v.w - 8 * U, fin = Math.max(0.7, Math.min(2.2, o.voz * 0.8)), k = lim((o.s - 0.12) / fin);
+      const v = hacerRaspa(c, e, l), P = e.pal, a0 = c.globalAlpha, z = mezcla(0.75, 1, rebote(o.s / 0.26)), zw = v.w - 8 * U, fin = Math.max(0.7, Math.min(2.2, (o.dice || o.voz) * 0.8)), k = lim((o.s - 0.12) / fin);
       c.scale(z, z); c.globalAlpha = a0 * lim(o.s / 0.08);
       pon(c, v.p, 0, 0);
       if (k >= 1) { c.globalAlpha = a0; return; }
@@ -275,7 +276,7 @@
   objetos.escribe = {
     mide: (c, e, l) => hacerEscribe(c, e, l, true),
     pinta(c, e, l, o) {
-      const P = e.pal, tarda = Math.min(0.62, o.voz * 0.32), ya = o.s >= tarda, v = hacerEscribe(c, e, l, ya), a0 = c.globalAlpha, z = mezcla(0.84, 1, sale(o.s / 0.18));
+      const P = e.pal, tarda = Math.min(0.62, (o.dice || o.voz) * 0.32), ya = o.s >= tarda, v = hacerEscribe(c, e, l, ya), a0 = c.globalAlpha, z = mezcla(0.84, 1, sale(o.s / 0.18));
       c.scale(z, z); c.globalAlpha = a0 * lim(o.s / 0.07);
       const d = o.s - tarda, brinca = ya && d < 0.3 ? 1 + 0.035 * Math.sin(d / 0.3 * Math.PI) : 1;
       c.scale(brinca, brinca);
@@ -287,7 +288,7 @@
         for (let k = 0; k < 3; k++) { const u = Math.max(0, Math.sin(o.s * 11 - k * 0.9)); c.globalAlpha = a0 * (0.45 + 0.55 * u); c.fillStyle = P.tinta; c.beginPath(); c.arc((9.4 + k * 4.1) * U, (21.5 - u * 1.4) * U, 1.25 * U, 0, TAU); c.fill(); }
       }
       // la reacción llega un momento después
-      const r = o.s - Math.max(tarda + 0.35, o.voz * 0.72);
+      const r = o.s - Math.max(tarda + 0.35, (o.dice || o.voz) * 0.72);
       if (r > 0) { const k = Math.max(0.01, rebote(r / 0.28)); c.globalAlpha = a0; c.save(); c.translate(5 * U + v.bw - 1.5 * U, 23 * U + v.alto); c.scale(k, k); c.fillStyle = P.fondo; c.beginPath(); c.arc(0, 0, 4.1 * U, 0, TAU); c.fill(); c.fillStyle = P.barra; c.beginPath(); c.arc(0, 0, 3.5 * U, 0, TAU); c.fill(); c.fillStyle = '#FF2E54'; LT.corazon(c, 0, 0.1 * U, 1.75 * U); c.fill(); c.restore(); }
       c.globalAlpha = a0;
     }

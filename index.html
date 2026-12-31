@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Letrero de canciones</title>
-<meta name="description" content="Pon la letra de tus canciones en pantalla, encima de una imagen o de un video tuyo, con 65 estilos, 100 tipos de letra, 120 efectos, frases de gancho, transiciones, emojis según lo que diga la letra y todo al ritmo de la música. Mueve cada tarjeta con el dedo y guarda el video.">
+<meta name="description" content="Pon la letra de tus canciones en pantalla, encima de una imagen o de un video tuyo. Se cuadra sola oyendo tu archivo y sale en videos ya armados, con 65 estilos, 100 tipos de letra, 120 efectos, frases de gancho, transiciones, emojis según lo que diga la letra y todo al ritmo de la música. Mueve cada tarjeta con el dedo y guarda el video.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffcb05">
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,14 +11,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffcb05'/%3E%3Cpath d='M9 6h6v14h9v6H9z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/fuentes.css?v=f6646c5b">
-<link rel="stylesheet" href="css/letrero.css?v=f6646c5b">
+<link rel="stylesheet" href="css/fuentes.css?v=4ab8e1fa">
+<link rel="stylesheet" href="css/letrero.css?v=4ab8e1fa">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></symbol>
   <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M6 4.5h4.4v15H6zM13.6 4.5H18v15h-4.4z"/></symbol>
   <symbol id="i-inicio" viewBox="0 0 24 24"><path d="M5 5h3v14H5zM19.5 5v14L9 12z"/></symbol>
+  <symbol id="i-lupa" viewBox="0 0 24 24"><path d="M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.7 4.7-1.9 1.9-4.7-4.7A7.5 7.5 0 1 1 10.5 3zm0 2.7a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6z"/></symbol>
   <symbol id="i-grande" viewBox="0 0 24 24"><path d="M4 4h6v2.6H6.6V10H4zM14 4h6v6h-2.6V6.6H14zM4 14h2.6v3.4H10V20H4zM17.4 14H20v6h-6v-2.6h3.4z"/></symbol>
   <symbol id="i-chico" viewBox="0 0 24 24"><path d="M7.4 4H10v6H4V7.4h3.4zM14 4h2.6v3.4H20V10h-6zM4 14h6v6H7.4v-3.4H4zM14 14h6v2.6h-3.4V20H14z"/></symbol>
   <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></symbol>
@@ -126,6 +127,7 @@
         <div><label for="titulo">Título</label><input id="titulo" type="text" autocomplete="off"></div>
         <div><label for="artista">Artista</label><input id="artista" type="text" autocomplete="off"></div>
       </div>
+      <button class="b fuerte ancho a-ideas" type="button" hidden>Ver videos armados para esta canción</button>
       <div class="grupo" id="zona-llevar">
         <span class="rotulo" id="rotulo-llevar">Seguir en otro equipo</span>
         <p class="nota" id="nota-llevar"></p>
@@ -149,11 +151,17 @@
           <p class="nota">¿Tu video de YouTube tiene subtítulos? En su descripción toca «Mostrar transcripción», copia todo y pégalo aquí: ya viene con los tiempos de ese video.</p>
           <div class="fila"><button class="b fuerte" id="usar-letra" type="button">Usar esta letra</button><label class="b archivo"><input id="f-letra" type="file" accept=".lrc,.srt,.vtt,.txt,text/plain">Abrir archivo</label></div>
         </details>
+        <div id="oyendo" class="oyendo" hidden>
+          <p id="oyendo-t">Oyendo tu canción para cuadrar la letra</p>
+          <progress id="oyendo-v" max="100" value="0" aria-labelledby="oyendo-t"></progress>
+          <button class="b" id="oyendo-no" type="button">Parar</button>
+        </div>
         <div id="sin-tiempos" class="llamado" hidden>
-          <p>Esta letra no trae tiempos. Márcalos mientras suena la canción, o repártelos parejo y corrige después.</p>
-          <div class="fila"><button class="b fuerte" id="marcar" type="button">Marcar tocando</button><button class="b" id="repartir" type="button">Repartir parejo</button></div>
+          <p id="nota-sin">Esta letra no trae tiempos. Márcalos mientras suena la canción, o repártelos parejo y corrige después.</p>
+          <div class="fila"><button class="b fuerte" id="cuadra-sola" type="button" hidden>Cuadrar sola</button><button class="b" id="marcar" type="button">Marcar tocando</button><button class="b" id="repartir" type="button">Repartir parejo</button></div>
         </div>
         <div id="con-lineas">
+          <button class="b fuerte ancho a-ideas" type="button" hidden>Ver videos armados para esta canción</button>
           <div class="ajuste" role="group" aria-label="Mover toda la letra">
             <span>Mover toda la letra</span>
             <button class="b" type="button" data-mover="-0.5">−0,5</button><button class="b" type="button" data-mover="-0.1">−0,1</button>
@@ -161,9 +169,10 @@
             <button class="b" type="button" data-mover="0.1">+0,1</button><button class="b" type="button" data-mover="0.5">+0,5</button>
           </div>
           <button class="b ancho" type="button" data-empieza>Aquí empieza a cantar</button>
-          <button class="b ancho" id="calzar" type="button" disabled>Toca una línea para cuadrar la letra con ella</button>
+          <div class="una" id="una" role="group" aria-label="Cuadrar esta línea" hidden><button class="b fuerte" id="calzar" type="button">Suena justo ahora</button><button class="b" type="button" data-una="-0.1" aria-label="Que esta línea salga 0,1 segundos antes">−0,1</button><button class="b" type="button" data-una="0.1" aria-label="Que esta línea salga 0,1 segundos después">+0,1</button></div>
+          <p class="nota" id="nota-oida">¿Una línea va corrida? Toca su tiempo y, cuando la oigas, «Suena justo ahora».</p>
           <ol id="lineas" class="lineas"></ol>
-          <div class="fila"><button class="b" id="remarcar" type="button">Volver a marcar tiempos</button><button class="b" id="bajar-letra" type="button">Guardar letra</button></div>
+          <div class="fila"><button class="b" id="otra-vez" type="button" hidden>Cuadrar sola otra vez</button><button class="b" id="remarcar" type="button">Marcar tiempos tocando</button><button class="b" id="bajar-letra" type="button">Guardar letra</button></div>
         </div>
       </div>
       <div id="marcador" class="marcador" hidden>
@@ -174,7 +183,13 @@
     </div>
 
     <div role="tabpanel" class="larga" id="p-estilos" aria-labelledby="t-estilos">
-      <div class="saltos" role="group" aria-label="Ir a un grupo de estilos"></div>
+      <div class="saltos" role="group" aria-label="Buscar o ir a un grupo de estilos"><label class="busca"><svg aria-hidden="true"><use href="#i-lupa"/></svg><input type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Buscar" aria-label="Buscar un estilo"></label><button class="solo" type="button" aria-pressed="false" hidden>Elegidos</button></div>
+      <div class="grupo" id="zona-ideas" hidden>
+        <span class="titulillo" id="rotulo-ideas" data-corto="Ideas">Videos armados para tu canción</span>
+        <p class="nota" id="nota-ideas">Así entra tu coro en cada uno. Toca el que te guste y después cámbiale lo que quieras.</p>
+        <div class="armados" id="ideas" role="group" aria-labelledby="rotulo-ideas"></div>
+        <div class="fila"><button class="b" id="mas-ideas" type="button">Ver otras seis</button><button class="b" id="idea-coro" type="button">Empezar cerca del coro</button></div>
+      </div>
       <div class="fila">
         <button class="b sorpresa" id="sorpresa" type="button">Sorpréndeme</button>
         <div class="seg" id="modo-estilos" role="group" aria-label="Cuántos estilos usar"><button type="button" data-v="uno">Uno solo</button><button type="button" data-v="varios">Varios</button><button type="button" data-v="todos">Todos</button></div>
@@ -224,7 +239,7 @@
     </div>
 
     <div role="tabpanel" class="larga" id="p-fuentes" aria-labelledby="t-fuentes" hidden>
-      <div class="saltos" role="group" aria-label="Ir a un grupo de tipos de letra"></div>
+      <div class="saltos" role="group" aria-label="Buscar o ir a un grupo de tipos de letra"><label class="busca"><svg aria-hidden="true"><use href="#i-lupa"/></svg><input type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Buscar" aria-label="Buscar un tipo de letra"></label><button class="solo" type="button" aria-pressed="false" hidden>Elegidos</button></div>
       <div class="grupo">
         <div class="seg" id="modo-fuentes" role="group" aria-label="Qué tipos de letra usar"><button type="button" data-v="estilo">Los del estilo</button><button type="button" data-v="mias">Los que elija</button><button type="button" data-v="todas">Todos</button></div>
         <p class="nota" id="nota-fuentes" role="status"></p>
@@ -239,12 +254,18 @@
     </div>
 
     <div role="tabpanel" class="larga" id="p-efectos" aria-labelledby="t-efectos" hidden>
-      <div class="saltos" role="group" aria-label="Ir a un grupo de efectos"></div>
+      <div class="saltos" role="group" aria-label="Buscar o ir a un grupo de efectos"><label class="busca"><svg aria-hidden="true"><use href="#i-lupa"/></svg><input type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Buscar" aria-label="Buscar un efecto o una transición"></label><button class="solo" type="button" aria-pressed="false" hidden>Elegidos</button></div>
       <div id="zona-ritmo" class="grupo">
         <span class="titulillo" id="rotulo-ritmo" data-corto="Ritmo">Que se mueva con la música</span>
         <div class="seg" id="baila" role="group" aria-labelledby="rotulo-ritmo"><button type="button" data-v="0">Nada</button><button type="button" data-v="1">Suave</button><button type="button" data-v="2">Fuerte</button></div>
         <p class="nota" id="nota-ritmo" role="status"></p>
         <div class="fila"><button class="b" id="compas" type="button">Marcar el ritmo tocando aquí</button><button class="b" id="sin-compas" type="button" hidden>Quitar mi ritmo</button></div>
+      </div>
+      <div id="zona-dirige" class="grupo">
+        <span class="titulillo" id="rotulo-dirige" data-corto="Partes">Que cambie en cada parte de la canción</span>
+        <label class="marca"><input type="checkbox" id="dirige"> Verso tranquilo, subida y coro con todo</label>
+        <p class="nota" id="nota-dirige"></p>
+        <div class="fila"><button class="b" id="ver-dirige" type="button">Ver cómo entra el coro</button><button class="b" id="ver-pausa" type="button">Ver una parte sin letra</button></div>
       </div>
       <div id="zona-segun" class="grupo">
         <span class="titulillo" id="rotulo-segun" data-corto="Según la letra">Según lo que diga la letra</span>
@@ -329,35 +350,44 @@
         <button class="b fuerte ancho" id="compartir" type="button" hidden>Compartir o guardar en Fotos</button>
         <button class="b fuerte ancho" id="guardar" type="button">Guardar video</button>
       </div>
+      <div class="grupo">
+        <span class="rotulo" id="rotulo-portada">Imagen de portada</span>
+        <p class="nota">Guarda en imagen lo que se ve ahora en la pantalla. Mueve la línea de tiempo hasta el momento que quieras.</p>
+        <button class="b" id="portada" type="button">Guardar imagen</button>
+      </div>
     </div>
   </section>
 </main>
 
-<script src="js/base.js?v=f6646c5b"></script>
-<script src="js/letra.js?v=f6646c5b"></script>
-<script src="js/ritmo.js?v=f6646c5b"></script>
-<script src="js/estilos-a.js?v=f6646c5b"></script>
-<script src="js/estilos-b.js?v=f6646c5b"></script>
-<script src="js/efectos.js?v=f6646c5b"></script>
-<script src="js/efectos-b.js?v=f6646c5b"></script>
-<script src="js/paisajes.js?v=f6646c5b"></script>
-<script src="js/temas.js?v=f6646c5b"></script>
-<script src="js/transiciones.js?v=f6646c5b"></script>
-<script src="js/efectos-c.js?v=f6646c5b"></script>
-<script src="js/efectos-d.js?v=f6646c5b"></script>
-<script src="js/mezcla.js?v=f6646c5b"></script>
-<script src="js/mano.js?v=f6646c5b"></script>
-<script src="js/estilos-c.js?v=f6646c5b"></script>
-<script src="js/estilos-d.js?v=f6646c5b"></script>
-<script src="js/estilos-e.js?v=f6646c5b"></script>
-<script src="js/estilos-f.js?v=f6646c5b"></script>
-<script src="js/ganchos.js?v=f6646c5b"></script>
-<script src="js/combos.js?v=f6646c5b"></script>
-<script src="js/motor.js?v=f6646c5b"></script>
-<script src="js/musica.js?v=f6646c5b"></script>
-<script src="js/grabar.js?v=f6646c5b"></script>
-<script src="js/pelicula.js?v=f6646c5b"></script>
-<script src="js/demo.js?v=f6646c5b"></script>
-<script src="js/app.js?v=f6646c5b"></script>
+<script src="js/base.js?v=4ab8e1fa"></script>
+<script src="js/letra.js?v=4ab8e1fa"></script>
+<script src="js/ritmo.js?v=4ab8e1fa"></script>
+<script src="js/escucha.js?v=4ab8e1fa"></script>
+<script src="js/estilos-a.js?v=4ab8e1fa"></script>
+<script src="js/estilos-b.js?v=4ab8e1fa"></script>
+<script src="js/efectos.js?v=4ab8e1fa"></script>
+<script src="js/efectos-b.js?v=4ab8e1fa"></script>
+<script src="js/paisajes.js?v=4ab8e1fa"></script>
+<script src="js/temas.js?v=4ab8e1fa"></script>
+<script src="js/transiciones.js?v=4ab8e1fa"></script>
+<script src="js/efectos-c.js?v=4ab8e1fa"></script>
+<script src="js/efectos-d.js?v=4ab8e1fa"></script>
+<script src="js/mezcla.js?v=4ab8e1fa"></script>
+<script src="js/mano.js?v=4ab8e1fa"></script>
+<script src="js/estilos-c.js?v=4ab8e1fa"></script>
+<script src="js/estilos-d.js?v=4ab8e1fa"></script>
+<script src="js/estilos-e.js?v=4ab8e1fa"></script>
+<script src="js/estilos-f.js?v=4ab8e1fa"></script>
+<script src="js/ganchos.js?v=4ab8e1fa"></script>
+<script src="js/combos.js?v=4ab8e1fa"></script>
+<script src="js/ideas.js?v=4ab8e1fa"></script>
+<script src="js/busca.js?v=4ab8e1fa"></script>
+<script src="js/director.js?v=4ab8e1fa"></script>
+<script src="js/motor.js?v=4ab8e1fa"></script>
+<script src="js/musica.js?v=4ab8e1fa"></script>
+<script src="js/grabar.js?v=4ab8e1fa"></script>
+<script src="js/pelicula.js?v=4ab8e1fa"></script>
+<script src="js/demo.js?v=4ab8e1fa"></script>
+<script src="js/app.js?v=4ab8e1fa"></script>
 </body>
 </html>

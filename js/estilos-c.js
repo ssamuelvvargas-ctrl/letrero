@@ -526,7 +526,7 @@
   objetos.salidas = {
     mide: hacerSalidas,
     pinta(c, e, l, o) {
-      const v = hacerSalidas(c, e, l), dura = Math.min(1.5, o.voz * 0.7 + 0.25);
+      const v = hacerSalidas(c, e, l), dura = Math.min(1.5, (o.dice || o.voz) * 0.7 + 0.25);
       c.globalAlpha *= lim(o.s / 0.06);
       if (o.s >= dura + 0.1) return pon(c, v.p, 0, 0);
       pon(c, v.vacio, 0, 0);

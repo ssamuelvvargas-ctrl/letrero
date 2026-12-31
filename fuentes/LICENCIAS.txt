@@ -620,3 +620,12 @@ Apache License
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+
+CÓMO APRENDIÓ A OÍR LA VOZ
+
+La red que cuadra la letra (js/oido.js) se entrenó con JamendoLyrics, un banco abierto de canciones con sus letras,
+de Daniel Stoller, Simon Durand y Sebastian Ewert (https://huggingface.co/datasets/jamendolyrics/jamendolyrics, licencia MIT).
+Las canciones son de sus artistas, con licencias Creative Commons. Aquí no van ni las canciones ni las letras: solo los números que salieron de ese entrenamiento.
+
+La lista de palabras comunes en inglés que usa se escogió con wordfreq, de Robyn Speer (https://github.com/rspeer/wordfreq, datos CC BY-SA 4.0).

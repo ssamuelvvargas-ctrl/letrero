@@ -136,6 +136,9 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .cada{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 
 /* Muestras de estilos y efectos */
+.armados{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px;padding:4px 0 2px}
+.armados.ancho{grid-template-columns:repeat(2,minmax(0,1fr))}
+.armados .mini canvas{aspect-ratio:var(--forma,9/16);background:#15101a}
 .rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:12px 10px}
 .mini{position:relative;display:flex;flex-direction:column;gap:5px;text-align:left;font-weight:600;font-size:14px;line-height:1.2;border-radius:10px}
 .mini canvas{display:block;width:100%;aspect-ratio:1;border-radius:10px;background:var(--relleno)}
@@ -152,7 +155,17 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .saltos{position:sticky;top:0;z-index:2;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px -8px;padding:10px 16px 8px;background:var(--mesa)}
 .saltos::-webkit-scrollbar{display:none}
 .saltos button{flex:none;min-height:40px;padding:0 13px;border-radius:20px;background:var(--relleno);font-weight:600;font-size:14px;white-space:nowrap}
-.saltos button[aria-current=true]{background:var(--tinta);color:var(--mesa)}
+.saltos button[aria-current=true],.saltos .solo[aria-pressed=true]{background:var(--tinta);color:var(--mesa)}
+.busca{flex:none;display:flex;align-items:center;gap:6px;width:118px;min-height:40px;padding:0 12px;border-radius:20px;border:2px solid transparent;background:var(--relleno);transition:width .18s}
+.busca svg{flex:none;width:17px;height:17px;fill:currentColor;opacity:.75}
+.busca input{flex:1;min-width:0;height:36px;border:0;background:none;padding:0;font-size:16px;font-weight:600;color:inherit;appearance:none}
+.busca input::placeholder{color:inherit;opacity:.72}
+.busca input::-webkit-search-cancel-button{appearance:none;width:22px;height:22px;background:currentColor;clip-path:polygon(28% 22%,50% 44%,72% 22%,78% 28%,56% 50%,78% 72%,72% 78%,50% 56%,28% 78%,22% 72%,44% 50%,22% 28%);cursor:pointer}
+.busca:focus-within{border-color:var(--acento)}
+.busca input:focus{outline:0}
+.busca:focus-within,.filtrando .busca{width:210px}
+.filtrando .saltos button:not(.solo),.fuera,.filtrando .sin-nada,.filtrando .rejilla>.titulillo,.filtrando .fuentes>.titulillo{display:none!important}
+.sin-hallar{margin:4px 0;font-weight:600}
 .tira{display:flex;gap:10px;overflow-x:auto;margin:0 -16px -4px;padding:7px 16px 10px;scrollbar-width:thin}
 .tira .mini,.tira .mia,.tira .suma-mia{flex:0 0 98px}
 .mia{position:relative;display:grid}
@@ -200,6 +213,14 @@ details textarea{margin-bottom:8px}
 .llamado{background:var(--campo);color:var(--sobre-campo);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .llamado p{margin:0}
 .llamado .b:not(.fuerte){background:light-dark(rgba(0,0,0,.1),rgba(255,255,255,.18))}
+.oyendo{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;background:var(--relleno);border-radius:12px;padding:12px 14px}
+.oyendo[hidden]{display:none}
+.oyendo p{margin:0;font-variant-numeric:tabular-nums}
+.oyendo progress{grid-column:1;appearance:none;width:100%;height:8px;border:0;border-radius:4px;overflow:hidden;background:light-dark(rgba(0,0,0,.14),rgba(255,255,255,.2))}
+.oyendo progress::-webkit-progress-bar{background:transparent}
+.oyendo progress::-webkit-progress-value{background:var(--acento);border-radius:4px;transition:width .2s linear}
+.oyendo progress::-moz-progress-bar{background:var(--acento)}
+.oyendo .b{grid-column:2;grid-row:1/3}
 .ajuste{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .ajuste>span{flex:1 1 100%}
 .ajuste .b{flex:1;padding:0 4px;min-height:42px}
@@ -208,6 +229,12 @@ details textarea{margin-bottom:8px}
 .lineas li{display:grid;grid-template-columns:52px minmax(0,1fr);grid-auto-flow:column;grid-auto-columns:40px;gap:6px;align-items:center;border-radius:9px}
 /* El emoji y el estilo de una línea salen cuando ya tiene uno o cuando se toca la línea: así se lee completa */
 .lineas li:not(.elegida) .dib.vacio:not(.mio),.lineas li:not(.elegida) .elige:not(.mio){display:none}
+.lineas li>:not(.una,.dibujos){grid-row:1}
+.lineas li>.dibujos{grid-column:1/span 4;grid-row:3}
+.una{grid-column:1/span 4;grid-row:2;display:flex;gap:6px;padding:0 0 6px}
+.una[hidden]{display:none}
+.una .b{flex:none;padding:0 14px}
+.una #calzar{flex:1}
 .lineas .ir{min-height:44px;border-radius:9px;font-weight:600;font-size:14px;font-variant-numeric:tabular-nums}
 .lineas input{min-height:44px!important;padding:6px 10px!important}
 .lineas li.ahora .ir{background:var(--acento);color:var(--sobre-acento)}

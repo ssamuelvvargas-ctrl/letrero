@@ -373,7 +373,7 @@
   objetos.lista = {
     simple: true, mide: hacerLista,
     pinta(c, e, l, o) {
-      const v = hacerLista(c, e, l), P = e.pal, z = mezcla(0.88, 1, sale(o.s / 0.18)), m = sale((o.s - o.voz * 0.9) / 0.2);
+      const v = hacerLista(c, e, l), P = e.pal, z = mezcla(0.88, 1, sale(o.s / 0.18)), m = sale((o.s - (o.dice || o.voz) * 0.9) / 0.2);
       c.scale(z, z);
       c.globalAlpha *= lim(o.s / 0.08);
       pon(c, v.p, 0, 0);
@@ -455,7 +455,7 @@
   objetos.cintas = {
     mide: hacerCintas,
     pinta(c, e, l, o) {
-      const P = e.pal, { q, h } = hacerCintas(c, e, l), b = 8.4 * U * e.k, n = q.filas.length, dura = Math.min(o.voz * 0.75, 0.3 * n + 0.2);
+      const P = e.pal, { q, h } = hacerCintas(c, e, l), b = 8.4 * U * e.k, n = q.filas.length, dura = Math.min((o.dice || o.voz) * 0.75, 0.3 * n + 0.2);
       q.filas.forEach((r, k) => {
         const m = lim((o.s - dura * k / n) / (dura / n)); if (!m) return;
         const color = P.cintas[(((l.n + k) % P.cintas.length) + P.cintas.length) % P.cintas.length];
@@ -543,7 +543,7 @@
   objetos.globos = {
     mide: acomodaGlobos,
     pinta(c, e, l, o) {
-      const { f, q, palabras } = acomodaGlobos(c, e, l), P = e.pal, dura = Math.min(o.voz * 0.8, palabras.length * 0.16 + 0.1), b = q.tam * 1.5;
+      const { f, q, palabras } = acomodaGlobos(c, e, l), P = e.pal, dura = Math.min((o.dice || o.voz) * 0.8, palabras.length * 0.16 + 0.1), b = q.tam * 1.5;
       palabras.forEach((v, k) => {
         const s = o.s - dura * k / palabras.length; if (s <= 0) return;
         const [luz, color, oscuro] = P.globos[(((l.n + k) % P.globos.length) + P.globos.length) % P.globos.length];

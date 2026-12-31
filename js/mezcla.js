@@ -165,7 +165,7 @@
     recortes: {
       mide(c, e, l) { const q = H.recortes(c, caja2(e, 82, 66), l), xs = q.map(v => v.x), ys = q.map(v => v.y), t = q[0] ? q[0].tam : U; return { w: Math.max(...xs) - Math.min(...xs) + t * 1.4, h: Math.max(...ys) - Math.min(...ys) + t * 1.5, tam: t }; },
       pinta(c, e, l, o) {
-        const q = H.recortes(c, caja2(e, 82, 66), l), fin = Math.min(o.voz * 0.8, q.length * 0.07 + 0.2);
+        const q = H.recortes(c, caja2(e, 82, 66), l), fin = Math.min((o.dice || o.voz) * 0.8, q.length * 0.07 + 0.2);
         c.translate(-41 * U, -33 * U);
         q.forEach((v, k) => { const d = o.s - 0.02 - fin * k / q.length; if (d > 0) H.recorte(c, v, mezcla(1.7, 1, sale(d / 0.13)), 0, 0, (1 - sale(d / 0.13)) * 0.4); });
       }
@@ -198,7 +198,7 @@
         c.beginPath(); c.rect(-m.w / 2, -m.h / 2, m.w * k, m.h); c.clip();
         c.fillStyle = fondo; c.fillRect(-m.w / 2, -m.h / 2, m.w, m.h);
         c.translate(-40 * U, -m.h / 2 - m.y0 + 2 * U);
-        H.pintaGigante(c, f, q, o.s, o.voz, 80 * U, -1, fondo, tinta);
+        H.pintaGigante(c, f, l, q, o.s, o.voz, 80 * U, -1, fondo, tinta);
         c.restore();
       }
     }
@@ -245,7 +245,7 @@
       LT.difuminaTodo(c, borroso);
       velo(c, W, Al);
     } else if (e.foto) {
-      const z = 1.03 + 0.03 * Math.sin(t * 0.13) + 0.016 * (e.golpe || 0) + 0.05 * (e.coro || 0), cv = capa('mezcla-foto', e.fotoId + (e.hueco ? '|h' : '') + '|' + borroso.toFixed(1), e, g => {
+      const z = 1.03 + 0.03 * Math.sin(t * 0.13) + 0.016 * (e.golpe || 0) + 0.05 * (e.coro || 0) + (e.hondo || 0), cv = capa('mezcla-foto', e.fotoId + (e.hueco ? '|h' : '') + '|' + borroso.toFixed(1), e, g => {
         const m = medida(e.foto), forma = (m.w / m.h) / (W / Al), entera = !e.hueco && (forma <= 0.72 || forma >= 1.4);
         if (!e.hueco && !entera) LT.fondo(g, e, () => {});
         else {
@@ -327,7 +327,7 @@
     return { ...e, W: 1080, H: 1920, libre: false, foto: null, fotoId: '', imagen: e.video && e.video.videoWidth && e.video.readyState >= 2 ? e.video : e.foto, pal: P[(e.p.pal[l.id] || 0) % P.length], marca: `obj|${e.fam}|${e.p.tamano}|${e.titulo}|${e.artista}` };
   };
   const acomoda = (c, e, lineas) => {
-    const u = e.hueco, clave = `${e.version}|${e.W}x${e.H}|${e.S.toFixed(3)}|${lineas.length}|${lineas[0].t}|${u ? [u.x, u.y, u.w, u.h].map(Math.round) : ''}|${e.arriba}|${e.abajo}|${e.p.lugar}|${lineas.map(l => l.id0 || l.id).join()}|${lineas.map(l => (l.iconos || []).length).join('')}|${(e.tapas || []).map(q => [q.x, q.y, q.w, q.h, q.t0 * 10, q.t1 * 10].map(Math.round).join()).join(';')}`;
+    const u = e.hueco, clave = `${e.version}|${e.W}x${e.H}|${e.S.toFixed(3)}|${lineas.length}|${lineas[0].t}|${u ? [u.x, u.y, u.w, u.h].map(Math.round) : ''}|${e.arriba}|${e.abajo}|${e.p.lugar}|${e.partes ? lineas.map(l => (l.limpia || '-')[0]).join('') : ''}|${lineas.map(l => l.id0 || l.id).join()}|${lineas.map(l => (l.iconos || []).length).join('')}|${(e.tapas || []).map(q => [q.x, q.y, q.w, q.h, q.t0 * 10, q.t1 * 10].map(Math.round).join()).join(';')}`;
     if (acomodos.has(clave)) return acomodos.get(clave);
     const { W, H: Al } = e, x0 = 2.6 * U, x1 = W - 2.6 * U, y0 = e.arriba, y1 = Al - e.abajo, alta = Al > W * 1.2, ancha = W > Al * 1.2;
     const foco = e.p.enfoca === false || e.mini ? 1 : 1.13, max = W * (alta ? (u ? 0.52 : 0.6) : ancha ? 0.32 : 0.5) * (e.mini ? 1.25 : 1) * foco, libre = (x1 - x0) * (y1 - y0) - (u ? (u.w + 3 * U) * (u.h + 3 * U) : 0);
@@ -345,7 +345,8 @@
       if (piso || l.coro) {
         const cabe = u ? Math.max(franja > 12 * U ? Math.min(franja / m.h, todo / m.w) : 0, costado > 26 * U ? Math.min(costado / m.w, (y1 - y0) * 0.9 / m.h) : 0) : Math.min(todo / m.w, (y1 - y0) * (alta ? 0.46 : 0.72) / m.h);
         if (piso) z = Math.max(z, Math.min(piso / tamDe(m), cabe, 1.7));
-        if (l.coro) z = Math.max(z, Math.min(z * 1.18, cabe, 1.8));
+        // con el coro la pantalla se despeja: la primera línea entra bien grande y las demás, un poco menos
+        if (l.coro || (e.partes && l.limpia === 'coro')) z = Math.max(z, Math.min(z * (!e.partes ? 1.18 : l.limpia === 'coro' ? 1.75 : 1.32), cabe, 2.3));
       }
       return { id, z, w: m.w * z, h: m.h * z, lee: tamDe(m) * z };
     };
@@ -366,6 +367,8 @@
     const K = lim(Math.round(libre / (tam.reduce((s, q) => s + q.w * q.h, 0) / tam.length * 1.95)), 2, 6), r = [];
     lineas.forEach((l, n) => {
       let { z, w, h } = tam[n];
+      // al cambiar de parte la pantalla se despeja: las tarjetas de antes se van con esta línea
+      if (e.partes && l.limpia) for (const v of r) if (v.fin > n) v.fin = n;
       const mano = l.mano, g = mano && mano.g != null ? mano.g : (azar(l.n + 9, 51) - 0.5) * 2 * (GIRA[l.id] || 0) * (e.libre ? 1 : 0.4);
       if (mano && mano.z) { const f = Math.min(mano.z, W * 0.98 / w, Al * 0.94 / h); z *= f; w *= f; h *= f; }
       // donde la persona la dejó, ahí va
@@ -399,7 +402,13 @@
         LADOS.forEach(([px, py], k) => {
           const a = { x: mejor.x + px * (mejor.w / 2 + d * (py ? fx : RAS[l.id] ? 0.58 : 0.5)), y: mejor.y + py * (mejor.h / 2 + d * (px ? (py > 0 ? 0.42 : fy) : 0.5)), w: d, h: d, d };
           // al centro van a los lados, que es donde sobra espacio
-          if (!e.libre) { a.x = mejor.x + ((l.n + j) % 2 ? -1 : 1) * Math.min(mejor.w / 2 + d * (RAS[l.id] ? 0.6 : 0.5), W / 2 - d * 0.56); a.y = mejor.y + py * mejor.h * 0.2; }
+          if (!e.libre) {
+            const lado = (l.n + j) % 2 ? -1 : 1;
+            a.x = mejor.x + lado * Math.min(mejor.w / 2 + d * (RAS[l.id] ? 0.6 : 0.5), W / 2 - d * 0.6);
+            a.y = mejor.y + py * mejor.h * 0.2;
+            // la letra llega casi a los bordes: el emoji va arriba, para no taparla
+            if (RAS[l.id] && W / 2 - mejor.w / 2 < d * 1.02) { a.x = mejor.x + lado * Math.min(mejor.w * 0.3, W / 2 - d * 0.6); a.y = mejor.y - mejor.h / 2 - d * 0.52; }
+          }
           const fuera = 1 - encima(a, { x: W / 2, y: (y0 + y1) / 2, w: W - 1.6 * U, h: y1 - y0 + 4 * U }) / (d * d);
           let nota = fuera * 7 + encima(a, mejor) / (d * d) * 1.2 + azar(l.n + 2, k, 53) * 0.12 + (px && py ? 0 : 0.1);
           for (const v of vecinas) { nota += encima(a, v) / (d * d) * 3; for (const o of v.ic) nota += encima(a, o) / (d * d) * 2.5; }
@@ -433,6 +442,8 @@
     if (nada) return;       // el campo es tan chico que solo cabe el video
     if (e.rastro) LT.enPantalla.r = r;
     /* La línea que suena va adelante. Las que ya sonaron quedan un poco atrás: más pequeñas y apagadas. */
+    // cuando nadie canta, las tarjetas se van y queda la carátula con el sonido
+    const vela = l => (e.partes && !e.hueco && !e.video ? e.partes.pausas.reduce((v, q) => (l.t < q.t0 && t > q.t0 ? Math.min(v, 1 - suave((t - q.t0) / 0.6)) : v), 1) : 1);
     const atras = n => (p.enfoca === false || n >= i || !lineas[n + 1] ? 0 : suave((t - lineas[n + 1].t - 0.04) / 0.5)), golpe = e.golpe || 0, lado = e.compas && e.compas.n % 2 ? 1 : -1;
     /* Apagada quiere decir a la sombra: la tarjeta se arma aparte y se tiñe con lo más oscuro del fondo. Así no se transparenta lo de atrás. */
     const sombra2 = p.fondo === 'foto' && (e.foto || e.video) || e.propio ? '#000' : entreColores(LT.colores[p.color % LT.colores.length].t[2], LT.colores[PAREJA[p.color % LT.colores.length]].t[2], (e.coro || 0) * 0.9);
@@ -449,6 +460,7 @@
     /* `sal` es la transición con la que se está yendo y `ido`, los segundos que lleva yéndose. */
     const pintaUna = (n, x, y, z, alfa, sal, ido) => {
       const l = lineas[n], a = r[n], s = Math.max(0, t - l.t), f = atras(n);
+      alfa *= vela(l);
       if (e.rastro && !sal && alfa > 0.4) LT.enPantalla.push({ n, x, y, w: a.w * z / a.z, h: a.h * z / a.z, g: a.g, z });
       const quieta = e.rastro && e.quieta && e.quieta(l);      // la que la persona está moviendo se ve completa
       if (!quieta) { z *= 1 - 0.16 * f; alfa *= 1 - 0.1 * f; }
@@ -462,7 +474,7 @@
       c.scale(z * (1 + 0.032 * b), z * (1 + 0.032 * b));
       if (q) { c.translate(q.x || 0, q.y || 0); if (q.g) c.rotate(q.g); if (q.zx != null) c.transform(q.zx, q.sesgo || 0, 0, q.zy == null ? 1 : q.zy, 0, 0); }
       c.globalAlpha = alfa;
-      const dibuja = g => o.pinta(g, entorno(e, l), l, { s: ent && o.simple ? s + 5 : s, voz: Math.max(0.3, l.voz) });
+      const seg = ent && o.simple ? s + 5 : s, dibuja = g => o.pinta(g, entorno(e, l), l, { s: seg, voz: LT.vozViva(l, seg), dice: Math.max(0.3, l.voz) });
       // con una entrada elegida, la tarjeta no hace además la suya
       LT.conTransicion(c, sal || ent, sal ? ido : s, m, o.simple && (quieta || f < 0.01) ? dibuja : g => deUna(g, m, dibuja, quieta ? 0 : f), !!sal);
       c.restore();
@@ -477,13 +489,17 @@
       });
       c.restore();
     };
+    const limpio = n => { let v = 1; if (e.partes) for (let k = n + 1; k <= i; k++) if (lineas[k].limpia) v = Math.min(v, 1 - sale((t - lineas[k].t) / 0.35)); return v; };
     const salida = n => LT.leToca(LT.salidas, p.salen, lineas[n].n, 67);
     if (e.libre) {
       for (let n = Math.max(0, i - K - 2); n <= i; n++) {
         const a = r[n], ido = a.fin <= i ? t - lineas[a.fin].t : -1;
         if (ido < 0) { pintaUna(n, a.x, a.y, a.z, 1); continue; }
         const sal = salida(n), q = sale(ido / 0.35);
-        if (sal) { if (ido < sal.dura) pintaUna(n, a.x, a.y, a.z, 1, sal, ido); } else if (q < 1) pintaUna(n, a.x, a.y - q * 3 * U, a.z * (1 - 0.12 * q), 1 - q);
+        if (sal) { if (ido < sal.dura) pintaUna(n, a.x, a.y, a.z, 1, sal, ido); }
+        // con el coro, lo que había sale volando hacia los bordes
+        else if (q < 1 && e.partes && lineas[a.fin].limpia === 'coro') pintaUna(n, a.x + (a.x - W / 2) * q * 1.2, a.y + (a.y - Al / 2) * q * 1.2, a.z * (1 + 0.45 * q), 1 - q);
+        else if (q < 1) pintaUna(n, a.x, a.y - q * 3 * U, a.z * (1 - 0.12 * q), 1 - q);
       }
     } else {
       // al centro: la nueva entra abajo y empuja a las anteriores hacia arriba
@@ -493,7 +509,7 @@
       for (let n = i; n >= Math.max(0, i - 4); n--) {
         if (n < i) y -= salto(n);
         if (y + r[n].h / 2 < y0 - (u ? 0 : 6 * U)) break;
-        fila.push([n, y, n === i ? 1 : lim((y - r[n].h / 2 - y0 + 8 * U) / (8 * U))]);
+        fila.push([n, y, (n === i ? 1 : lim((y - r[n].h / 2 - y0 + 8 * U) / (8 * U))) * limpio(n)]);
       }
       // la nueva va de última para que ninguna la tape
       fila.reverse().forEach(([n, y, alfa]) => { const sal = alfa < 1 && salida(n); if (sal) { if (alfa > 0.02) pintaUna(n, W / 2, y, r[n].z, 1, sal, (1 - alfa) * sal.dura); } else pintaUna(n, W / 2, y, r[n].z, alfa); });
@@ -502,7 +518,11 @@
   };
   /* El título arriba y el usuario abajo. */
   LT.pintaTextos = (c, e, titulo, firma, sube = 5.6) => {
-    const { W, H: Al } = e;
+    const { W, H: Al } = e, z = e.camara || 1;
+    if (!titulo && !firma) return;
+    c.save();
+    // aunque la cámara se acerque, el título y el usuario no se salen
+    if (z > 1) { c.translate(W / 2, Al / 2); c.scale(1 / z, 1 / z); c.translate(-W / 2, -Al / 2); }
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillStyle = '#fff';
@@ -510,6 +530,7 @@
     if (titulo) { c.font = tipo(3.1 * U, 'figtree', 700); c.fillText(LT.recorta(c, titulo, W - 8 * U), W / 2, 5 * U); }
     if (firma) { c.font = tipo(4 * U, 'figtree', 700); c.fillText(LT.recorta(c, firma, W - 8 * U), W / 2, Al - sube * U); }
     sinSombra(c);
+    c.restore();
   };
 
   /* ¿Se dibuja como tarjetas sueltas o como la escena propia del estilo? */
