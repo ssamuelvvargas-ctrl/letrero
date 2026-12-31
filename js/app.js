@@ -1931,6 +1931,8 @@
       caja.append(b);
       return [h, b];
     });
+    // con el mouse, la rueda corre la fila de lado
+    caja.addEventListener('wheel', ev => { const d = ev.deltaY, max = caja.scrollWidth - caja.clientWidth; if (Math.abs(d) <= Math.abs(ev.deltaX) || max < 2 || (d > 0 ? caja.scrollLeft >= max - 1 : caja.scrollLeft <= 0)) return; caja.scrollLeft += d; ev.preventDefault(); }, { passive: false });
     let actual = null;
     const cual = () => {
       const alto = hoja.scrollTop + hoja.clientHeight >= hoja.scrollHeight - 2;

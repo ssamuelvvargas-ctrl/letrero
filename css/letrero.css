@@ -156,7 +156,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .saltos::-webkit-scrollbar{display:none}
 .saltos button{flex:none;min-height:40px;padding:0 13px;border-radius:20px;background:var(--relleno);font-weight:600;font-size:14px;white-space:nowrap}
 .saltos button[aria-current=true],.saltos .solo[aria-pressed=true]{background:var(--tinta);color:var(--mesa)}
-.busca{flex:none;display:flex;align-items:center;gap:6px;width:118px;min-height:40px;padding:0 12px;border-radius:20px;border:2px solid transparent;background:var(--relleno);transition:width .18s}
+.busca{flex:none;display:flex;align-items:center;gap:6px;width:126px;min-height:40px;padding:0 12px;border-radius:20px;border:2px solid transparent;background:var(--relleno);transition:width .18s}
 .busca svg{flex:none;width:17px;height:17px;fill:currentColor;opacity:.75}
 .busca input{flex:1;min-width:0;height:36px;border:0;background:none;padding:0;font-size:16px;font-weight:600;color:inherit;appearance:none}
 .busca input::placeholder{color:inherit;opacity:.72}
@@ -298,7 +298,9 @@ details textarea{margin-bottom:8px}
   .tiras button[aria-selected=true]{font-weight:700;background:var(--campo);color:var(--sobre-campo)}
   .tiras svg{width:24px;height:24px}
   [role=tabpanel]{padding:20px 20px 32px;gap:20px}
-  .saltos{flex-wrap:wrap;margin:0 -20px -10px;padding:16px 20px 10px}
+  .saltos{margin:0 -20px -10px;padding:16px 20px 10px}
+  .saltos::after{content:"";position:sticky;right:-20px;flex:0 0 46px;margin-left:-16px;align-self:stretch;background:linear-gradient(90deg,transparent,var(--mesa) 85%);pointer-events:none}
+  .busca{width:142px}
   .ideas{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
   .ideas button{min-height:36px;padding:0 12px;font-size:13.5px}
   #p-ganchos{container-type:inline-size}
