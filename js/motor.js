@@ -11,7 +11,7 @@
     inicio: 0, dura: 30, desfase: 0,
     estilos: LT.estilosMezcla.slice(), cada: 4, unico: false, juntos: true,
     efectos: ['barras', 'polvo'], modoEfectos: 'juntos', fuerza: 1,
-    pal: {}, letras: [], caso: '', entran: [], salen: [], mueven: [], tamano: 1, lugar: 'libre', fondo: 'estilo', color: 0, borroso: 0, oscuro: 0,
+    pal: {}, letras: [], caso: '', entran: [], salen: [], mueven: [], tamano: 1, lugar: 'libre', fondo: 'estilo', color: 0, borroso: 0, oscuro: 0, fotos: [], fotosCon: '', fotosPaso: '', fotosTono: '', red: false,
     verTitulo: true, firma: '', segun: 'todo', ajusta: true, baila: 1, enfoca: true, coro: true, dirige: true, pulso: null, ...LT.sinGanchos,
     formato: '9:16', calidad: 720
   });
@@ -211,15 +211,18 @@
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
     c.shadowColor = 'transparent';
-    const foto = p.fondo === 'foto' && o.foto ? o.foto : null;
+    // las fotos y los videos de la persona van primero; si no hay, la carátula o el video de la canción
+    const suyas = p.fondo === 'foto' && !mini ? LT.album.lista(p) : [], una = suyas.length === 1 && suyas[0].m.tipo === 'foto' && !o.hueco ? suyas[0] : null, plan = suyas.length && !una ? LT.album.plan(suyas, listo, o.ritmo, o.total || 0, o.tramo, p, !!o.hueco) : null;
+    const foto = p.fondo !== 'foto' ? null : una ? (o.teles || o.fina ? LT.album.grande(una.m) : una.m.chico) : plan ? suyas[0].m.chico : o.foto || null;
     const base = {
-      W, H, S, p, mini, nivel, foto, fotoId: foto ? o.fotoId || 'f' : '', version: o.version || 0, total: o.total || 0,
-      titulo: p.titulo, artista: p.artista, libre: p.lugar !== 'centro', letra: listo.letra, marca: `${p.lugar}|${p.letras.join('+')}|${p.tamano}|${p.ajusta !== false}|${W}x${H}|${p.titulo}|${p.artista}`
+      W, H, S, p, mini, nivel, foto, fotoId: una ? LT.album.clave(una.m) + (o.teles || o.fina ? '' : 'm') : foto ? o.fotoId || 'f' : '', entera: una && una.llena != null ? !una.llena : null,
+      album: plan ? { lista: suyas, plan, j: LT.album.en(plan, t) } : null, teles: !!o.teles, corre: !!o.corre, fina: !!o.fina, cintas: o.cintas || null, version: o.version || 0, total: o.total || 0,
+      titulo: p.titulo, artista: p.artista, libre: p.lugar !== 'centro' && p.lugar !== 'abajo', letra: listo.letra, marca: `${p.lugar}|${p.letras.join('+')}|${p.tamano}|${p.ajusta !== false}|${W}x${H}|${p.titulo}|${p.artista}`
     };
     const junta = !!o.junta || LT.esMezcla(p, !!(foto || o.video));
     base.espectro = o.espectro || null;
     base.hueco = junta && o.hueco || null;       // donde va el video de YouTube: ahí no se dibuja ninguna tarjeta
-    base.video = junta && p.fondo === 'foto' && o.video || null;
+    base.video = junta && p.fondo === 'foto' && !suyas.length && o.video || null;
     const { lineas, tramos } = listo, ahora = Math.max(0, buscar(lineas, t));
     let k = 0;
     while (k < tramos.length - 1 && tramos[k + 1].t <= t + 1e-4) k++;
@@ -290,6 +293,7 @@
       if (junta) escena(t);
       for (const id of usa) if (LT.efectos[id].clase === 'detras') { g.save(); LT.efectos[id].dibuja(g, { ...base, t }, z, cv); g.restore(); }
       if (dir) LT.pintaPausa(g, { ...base, t }, dir);
+      if (gan) LT.pintaConteo(g, { ...base, t }, gan, tg, o.fijo);
     };
     if (junta) LT.pintaMezcla(c, base, lineas, ahora, t, detras);
     else if (k > 0 && cambio < D) {
@@ -319,7 +323,7 @@
     if (o.guardaPrimero && tg < gan.ini + 0.02) return copia((k, g) => { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'copy'; g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-over'; });
     const u = lim((tg - gan.fin + gan.vuelta) / (gan.vuelta - 0.034));
     if (!(u > 0) || tg > gan.fin + 0.05) return;
-    if (primero.clave !== clave) copia((k, g) => LT.cuadro(g, k, { ...o, t: gan.ini, tg: gan.ini, sinVuelta: true, rastro: false, quieta: null, espectro: null, nivel: 0 }));
+    if (primero.clave !== clave) copia((k, g) => LT.cuadro(g, k, { ...o, t: gan.ini, tg: gan.ini, sinVuelta: true, rastro: false, quieta: null, espectro: null, nivel: 0, teles: false, cintas: null }));
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalAlpha = suave(u);

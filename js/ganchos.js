@@ -7,9 +7,9 @@
   const { U, lim, mezcla, sale, rebote, suave, azar, caja, estrella, pieza, pon, tipo, sombra, sinSombra, degradado } = LT, TAU = Math.PI * 2;
   const AMARILLO = '#FFE600', FUCSIA = '#FF2E63', FIESTA = ['#FF3B5C', '#FFC93C', '#21D19F', '#3D8BFF', '#B45CFF', '#FF8A3D', '#FFFFFF'];
 
-  LT.sinGanchos = { gEntrada: '', gTiempo: 3, gForma: 'cajas', gCuenta: false, gGolpe: false, gBarra: '', gCierre: '', gRepite: false };
+  LT.sinGanchos = { gEntrada: '', gTiempo: 3, gForma: 'cajas', gCuenta: false, gGolpe: false, gBarra: '', gCierre: '', gRepite: false, gConteo: 0, gConteoFin: '', gConteoEn: -1 };
   const CAMPOS = Object.keys(LT.sinGanchos);
-  LT.hayGanchos = p => !!((p.gEntrada || '').trim() || (p.gCierre || '').trim() || p.gCuenta || p.gGolpe || p.gBarra || p.gRepite);
+  LT.hayGanchos = p => !!((p.gEntrada || '').trim() || (p.gCierre || '').trim() || p.gCuenta || p.gGolpe || p.gBarra || p.gRepite || p.gConteo);
 
   /* ================= Qué pasa en cada momento ================= */
   const cercano = (l, t) => { let k = 0; for (let j = 1; j < l.length; j++) if (Math.abs(l[j] - t) < Math.abs(l[k] - t)) k = j; return k; };
@@ -24,9 +24,11 @@
     if (e) g.entrada = { texto: e, t0: ini, t1: ini + Math.min(p.gTiempo || 3, dura * 0.4) };
     if (c && dura >= 6) g.cierre = { texto: c, t0: fin - g.vuelta - Math.min(2.6, dura * 0.22), t1: fin };
     const coros = listo.hallados.filter(x => x.t0 > ini - 0.3 && x.t0 < fin - 1), libre = (g.entrada ? g.entrada.t1 : ini) + 0.1;
+    if (p.gConteo) g.conteo = conteo(p, coros, ini, fin, r);
+    if (g.conteo) { const q = g.conteo, dice = (p.gConteoFin || '').trim(); if (dice) g.anio = { texto: dice, t0: q.cero, t1: Math.min(fin + 0.1, q.cero + 4.2) }; }
     for (const x of coros) {
       if (p.gGolpe) g.golpes.push(Math.max(ini, x.t0));
-      if (!p.gCuenta) continue;
+      if (!p.gCuenta || (g.conteo && Math.abs(g.conteo.cero - x.t0) < 1)) continue;
       // 3, 2, 1: con el compás si se sabe, y si no, parejo
       let paso = 0.75, llega = x.t0;
       if (r && r.golpes.length > 8) {
@@ -47,6 +49,15 @@
       for (let j = 0; j < n; j++) g.partes.push({ a: a + (b - a) * j / n, b: a + (b - a) * (j + 1) / n, coro });
     }
     return g;
+  };
+  /* La cuenta regresiva grande: 10, 9, 8… al paso de la canción, y el cero cae en el coro o donde la persona diga. */
+  LT.pasoConteo = r => { if (!r || !r.bpm) return 1; const per = 60 / r.bpm; let b = per; for (const m of [1, 2, 4]) if (Math.abs(Math.log(per * m)) < Math.abs(Math.log(b))) b = per * m; return b; };
+  const conteo = (p, coros, ini, fin, r) => {
+    const paso = LT.pasoConteo(r), alcanza = x => x - ini > paso * 1.5 && x < fin - 0.5;
+    let cero = p.gConteoEn >= 0 ? p.gConteoEn : (coros.find(x => x.t0 - ini > paso * p.gConteo - 0.2) || coros.filter(x => alcanza(x.t0)).pop() || { t0: ini + Math.min(paso * p.gConteo + 0.2, (fin - ini) * 0.7) }).t0;
+    if (r && r.golpes.length > 8) { const g = r.golpes[cercano(r.golpes, cero)]; if (Math.abs(g - cero) < Math.min(0.3, 30 / r.bpm)) cero = g; }
+    const ts = Array.from({ length: p.gConteo }, (_, k) => ({ n: p.gConteo - k, t: cero - (p.gConteo - k) * paso })).filter(q => q.t >= ini - 0.02);
+    return ts.length && cero < fin ? { ts, paso, cero } : null;
   };
   /* Cuánto se acerca la imagen cuando llega el coro. */
   LT.empujonGancho = (g, t) => g.golpes.reduce((v, x) => (t >= x && t - x < 1.6 ? v + 0.11 * Math.exp(-(t - x) * 4.6) : v), 1);
@@ -133,8 +144,8 @@
   /* Arriba, bajo el título. Con el video de YouTube en medio, en la franja libre más amplia: nunca encima de él.
      Los estilos con escena propia empiezan a escribir arriba: ahí la frase de entrada va abajo. */
   const sitio = (e, cual) => {
-    const { W, H, p } = e, u = e.hueco, arr = (p.verTitulo && (p.titulo || p.artista) && !(u && u.chico) ? 8.4 : 3.4) * U, aba = (p.firma ? 10 : 3) * U;
-    if (!u) { const alta = H > W * 1.2, h = (alta ? 38 : 27) * U; if (e.propia && cual === 'entrada') return { x: W / 2, y: H * 0.72, w: Math.min(W - 8 * U, 104 * U), h }; return { x: W / 2, y: arr + (alta ? H * 0.032 : 0.6 * U) + h / 2, w: Math.min(W - 8 * U, 104 * U), h }; }
+    const { W, H, p } = e, u = e.hueco, red = u ? null : LT.tapaRed(p, W, H), arr = (p.verTitulo && (p.titulo || p.artista) && !(u && u.chico) ? 8.4 : 3.4) * U + (red ? red.arriba - 2.4 * U : 0), aba = (p.firma ? 10 : 3) * U;
+    if (!u) { const alta = H > W * 1.2, h = (alta ? 38 : 27) * U; if (e.propia && cual === 'entrada') return { x: W / 2, y: H * (red ? 0.64 : 0.72), w: Math.min(W - 8 * U, 104 * U), h }; return { x: W / 2, y: arr + (alta ? H * 0.032 : 0.6 * U) + h / 2, w: Math.min(W - 8 * U, 104 * U), h }; }
     const f = [[arr, u.y - 1.5 * U], [u.y + u.h + 1.5 * U, H - aba]].map(([a, b]) => ({ a, b, al: b - a })).sort((x, y) => y.al - x.al)[0];
     if (f.al >= 13 * U) { const h = Math.min(f.al, 30 * U); return { x: W / 2, y: f.a < u.y ? f.a + h / 2 : f.a + h / 2, w: Math.min(W - 6 * U, 100 * U), h }; }
     const l = [[1.6 * U, u.x - 1.5 * U], [u.x + u.w + 1.5 * U, W - 1.6 * U]].map(([a, b]) => ({ a, b, an: b - a })).sort((x, y) => y.an - x.an)[0];
@@ -144,11 +155,13 @@
   const puesta = (c, e, g, cual) => {
     const k = `${cual}|${e.propia ? 'p' : ''}${e.W}x${e.H}|${e.S.toFixed(3)}|${e.hueco ? [e.hueco.x, e.hueco.y, e.hueco.w, e.hueco.h].map(Math.round) : ''}|${LT.fuentesVan || 0}`;
     if (g.sitios.has(k)) return g.sitios.get(k);
-    const q = g[cual], f = forma(e.p), todo = f.todo && !e.hueco, s = todo ? { x: e.W / 2, y: e.H * 0.47, w: Math.min(e.W - 12 * U, 118 * U), h: e.H * (e.H > e.W ? 0.5 : 0.62) } : sitio(e, cual), firma = cual === 'cierre' && e.p.firma ? 10.6 * U : 0;
+    const q = g[cual], f = cual === 'anio' && forma(e.p).todo ? F.cajas : forma(e.p), todo = f.todo && !e.hueco, s = todo ? { x: e.W / 2, y: e.H * 0.47, w: Math.min(e.W - 12 * U, 118 * U), h: e.H * (e.H > e.W ? 0.5 : 0.62) } : sitio(e, cual), firma = cual === 'cierre' && e.p.firma ? 10.6 * U : 0;
     let r = null;
     if (s) {
-      const v = f.hace(c, e, q.texto, s.w, Math.max(9 * U, s.h - firma));
-      r = { ...v, x: s.x, y: s.y - firma / 2, giro: f.giro || 0, todo, firma, alto: v.h + firma };
+      let v = f.hace(c, e, q.texto, s.w, Math.max(9 * U, s.h - firma)), esc = 1;
+      // lo que dice el cero va en grande: es el momento del video
+      if (cual === 'anio') { esc = lim(Math.min((s.w - 4 * U) / v.w, s.h * 0.95 / v.h), 1, 2.1); if (esc > 1.02) v = f.hace(c, { ...e, S: e.S * esc }, q.texto, s.w, Math.max(9 * U, s.h - firma)); }
+      r = { ...v, w: v.w * esc, h: v.h * esc, esc, x: s.x, y: s.y - firma / 2, giro: f.giro || 0, todo, firma, alto: v.h * esc + firma };
     }
     g.sitios.set(k, r);
     if (g.sitios.size > 12) g.sitios.delete(g.sitios.keys().next().value);
@@ -156,7 +169,7 @@
   };
   const lugarCuenta = e => { const s = sitio(e); return s && s.w >= 50 * U ? { x: s.x, y: s.y - s.h / 2 + 7.5 * U } : null; };
   /* Las partes de la pantalla que hay que dejar libres, y mientras cuánto. */
-  LT.zonasGancho = (c, e, g) => ['entrada', 'cierre'].filter(x => g[x]).map(cual => { const v = puesta(c, e, g, cual); return v && !v.todo ? { x: v.x, y: v.y + v.firma / 2, w: v.w + 4 * U, h: v.alto + 5 * U, t0: g[cual].t0, t1: g[cual].t1 } : null; }).concat(g.cuentas.map(q => { const v = lugarCuenta(e); return v && { x: v.x, y: v.y, w: 56 * U, h: 16 * U, t0: q.ts[0].t, t1: q.fin }; })).filter(Boolean);
+  LT.zonasGancho = (c, e, g) => ['entrada', 'anio', 'cierre'].filter(x => g[x]).map(cual => { const v = puesta(c, e, g, cual); return v && !v.todo ? { x: v.x, y: v.y + v.firma / 2, w: v.w + 4 * U, h: v.alto + 5 * U, t0: g[cual].t0, t1: g[cual].t1 } : null; }).concat(g.cuentas.map(q => { const v = lugarCuenta(e); return v && { x: v.x, y: v.y, w: 56 * U, h: 16 * U, t0: q.ts[0].t, t1: q.fin }; })).filter(Boolean);
 
   /* ================= Dibujar ================= */
   const pildora = (e, firma) => {
@@ -181,8 +194,8 @@
       z = mezcla(v.todo ? 1.05 : lim((W - 3 * U) / v.w, 1, 1.13), 1, sale(s / 0.24));
       const m = lim((s - 1.05) / 0.5); if (m > 0 && m < 1) giro += Math.sin(m * Math.PI * 5) * 0.035 * (1 - m);
       if (falta < 0.3) { const k = 1 - falta / 0.3; if (v.todo) dy = 0; else { dy = -k * k * 16 * U; a = 1 - k * k; z *= 1 - 0.12 * k; } }
-    } else { z = Math.max(0.01, mezcla(0.4, 1, rebote(s / 0.36))); a = lim(s / 0.08); }
-    z *= 1 + 0.028 * late;
+    } else { z = Math.max(0.01, mezcla(0.4, 1, rebote(s / 0.36))); a = lim(s / 0.08); if (cual === 'anio' && falta < 0.35) { const k = 1 - falta / 0.35; dy = -k * k * 16 * U; a = 1 - k * k; } }
+    z *= (1 + 0.028 * late) * (v.esc || 1);
     // dónde quedó, para poder tocarla
     if (e.rastro) LT.fraseEn = { cual, x: v.x, y: v.y, w: v.w, h: v.h };
     c.save();
@@ -214,6 +227,35 @@
     c.strokeStyle = 'rgba(255,255,255,.25)'; c.lineWidth = 0.9 * U; c.beginPath(); c.arc(x0, 0, 5.6 * U, 0, TAU); c.stroke();
     c.strokeStyle = AMARILLO; c.lineCap = 'round'; c.beginPath(); c.arc(x0, 0, 5.6 * U, -Math.PI / 2, -Math.PI / 2 + k * TAU); c.stroke();
     const n = mezcla(1.5, 1, sale(s / 0.2)); c.translate(x0, 0); c.scale(n, n); c.fillStyle = '#0C0C10'; c.font = tipo(7 * U, 'titan'); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(u.n, 0, 0.35 * U);
+    c.restore();
+  };
+
+  /* Los números van detrás de las tarjetas, enormes: entran de golpe y se quedan suaves, para que la letra se siga leyendo. */
+  LT.pintaConteo = (c, e, g, t, fijo) => {
+    const q = g.conteo;
+    if (!q || t < q.ts[0].t - 0.02) return;
+    const { W, H } = e, R = Math.min(W, H) * 0.4, cx = W / 2, cy = e.hueco ? H / 2 : H * 0.49;
+    if (e.hueco) return;
+    if (t >= q.cero) {
+      // el cero: fuegos por todo el cielo
+      const s = t - q.cero;
+      if (s < 5 && !fijo) LT.efectos.fuegos.dibuja(c, { ...e, t, alfa: lim(s / 0.1) * lim((5 - s) / 0.9) }, 1.5, null);
+      return;
+    }
+    const u = q.ts.filter(x => x.t <= t + 0.001).pop() || q.ts[0], s = fijo ? 0.4 : Math.max(0, t - u.t), k = lim(s / q.paso), fuerte = u.n <= 3 ? 1.16 : 1, z = fuerte * mezcla(1.55, 1, sale(s / 0.24)), alfa = lim(s / 0.05) * mezcla(1, 0.5, suave((s - 0.12) / 0.4)) * (1 - suave((k - 0.86) / 0.14) * 0.6);
+    c.save();
+    c.translate(cx, cy);
+    // el aro se va vaciando con cada número
+    c.globalAlpha = 0.28; c.strokeStyle = '#fff'; c.lineWidth = 1.5 * U; c.beginPath(); c.arc(0, 0, R * 1.14, 0, TAU); c.stroke();
+    c.globalAlpha = 0.9; c.strokeStyle = u.n <= 3 ? FUCSIA : AMARILLO; c.lineWidth = 2.6 * U; c.lineCap = 'round'; c.beginPath(); c.arc(0, 0, R * 1.14, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - k)); c.stroke();
+    if (s < 0.5) { c.globalAlpha = 0.6 * (1 - s / 0.5); c.strokeStyle = '#fff'; c.lineWidth = 3 * U * (1 - s / 0.5); c.beginPath(); c.arc(0, 0, R * (1.14 + 0.5 * sale(s / 0.5)), 0, TAU); c.stroke(); }
+    const txt = String(u.n), p = pieza('gConteo|' + txt, e.S, R * (txt.length > 1 ? 2.5 : 1.7), R * 1.9, (z0, w, h) => {
+      z0.font = tipo(R * 1.62, 'titan'); z0.textAlign = 'center'; z0.textBaseline = 'middle'; z0.lineJoin = 'round';
+      z0.strokeStyle = 'rgba(0,0,0,.55)'; z0.lineWidth = 5 * U; z0.strokeText(txt, w / 2, h * 0.53);
+      z0.fillStyle = degradado(z0, 0, h * 0.1, 0, h * 0.9, '#FFFFFF', u.n <= 3 ? '#FF9DB4' : '#FFE66B'); z0.fillText(txt, w / 2, h * 0.53);
+    }, 4 * U);
+    c.globalAlpha = 1;
+    pon(c, p, u.n <= 3 && !fijo ? Math.sin(s * 60) * 1.1 * U * Math.exp(-s * 6) : 0, 0, 0, z, alfa);
     c.restore();
   };
 
@@ -273,8 +315,10 @@
   LT.pintaGanchos = (c, e, g, t, fijo) => {
     if (t < g.ini - 0.02 || t > g.fin + 0.05) return;
     if (!fijo) for (const x of g.golpes) pintaGolpe(c, e, x, t);
+    if (!fijo && g.conteo && !g.golpes.some(x => Math.abs(x - g.conteo.cero) < 1)) pintaGolpe(c, e, g.conteo.cero, t);
     pintaCuenta(c, e, g, t);
     pintaFrase(c, e, g, 'cierre', t, fijo);
+    pintaFrase(c, e, g, 'anio', t, fijo);
     pintaFrase(c, e, g, 'entrada', t, fijo);
     if (e.p.gBarra) pintaBarra(c, e, g, t);
   };
@@ -311,11 +355,13 @@
   /* Las reacciones que suben, según de qué habla la letra. */
   const SUBEN = { amor: ['❤️', '😍', '🥰', '💕', '😘'], pena: ['💔', '🥺', '😭', '❤️‍🩹', '🖤'], fiesta: ['🔥', '💃', '🕺', '🎉', '😎'], noche: ['🌙', '✨', '💜', '🔥', '😮‍💨'] };
   LT.reaccionesDe = lineas => (SUBEN[LT.animoDe(lineas)] || ['❤️', '🔥', '😍', '👏', '🎶']).filter(LT.hayEmoji);
+  LT.finDeAno = (hoy = new Date()) => (hoy.getMonth() === 11 && hoy.getDate() >= 20) || (hoy.getMonth() === 0 && hoy.getDate() <= 6);
   /* Frases para el comienzo y el final, según la letra y la época del año. */
   LT.ideasGancho = (p, hoy = new Date()) => {
     const m = hoy.getMonth(), d = hoy.getDate(), a = hoy.getFullYear(), animo = LT.animoDe(p.lineas), [e, c] = FRASES[animo] || [[], []];
     const fecha = m === 11 && d >= 10 ? [`Con esta despido el ${a}`, `Mi ${a} en una canción`] : m === 0 && d <= 20 ? [`La primera canción de mi ${a}`, `Así empieza mi ${a}`] : m === 1 && d <= 16 ? ['Para dedicar este 14 de febrero'] : m === 8 ? ['Para dedicar en Amor y Amistad'] : [];
     const una = l => [...new Set(l)];
-    return { entrada: una([...e, ...fecha, ...SIEMPRE[0]]).slice(0, 8), cierre: una([...c, ...SIEMPRE[1]]).slice(0, 5) };
+    const nuevo = m === 11 ? a + 1 : a;
+    return { conteo: LT.finDeAno(hoy) ? [`¡Feliz ${nuevo}!`, '¡Feliz Año Nuevo!', `¡Llegó el ${nuevo}!`, '¡Otro año juntos!'] : ['¡Ya!', '¡Ahora sí!', '¡Todos!', '¡Feliz cumpleaños!'], entrada: una([...e, ...fecha, ...SIEMPRE[0]]).slice(0, 8), cierre: una([...c, ...SIEMPRE[1]]).slice(0, 5) };
   };
 })();

@@ -215,28 +215,38 @@
   const PAREJA = [8, 5, 3, 9, 5, 7, 1, 5, 3, 3], rgb = x => { const h = x.length < 5 ? x.replace(/[^#]/g, '$&$&') : x; return [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)); };
   const entreColores = (a, b, k) => { const x = rgb(a), y = rgb(b); return `rgb(${x.map((v, j) => Math.round(v + (y[j] - v) * k)).join()})`; };
   const medida = f => ({ w: f.videoWidth || f.width, h: f.videoHeight || f.height });
-  const cubre = (g, f, w, h) => { const m = medida(f), r = Math.max(w / m.w, h / m.h); g.drawImage(f, (w - m.w * r) / 2, (h - m.h * r) / 2, m.w * r, m.h * r); };
+  const cubre = LT.cubre = (g, f, w, h) => { const m = medida(f), r = Math.max(w / m.w, h / m.h); g.drawImage(f, (w - m.w * r) / 2, (h - m.h * r) / 2, m.w * r, m.h * r); };
   /* Oscurece un poco arriba y abajo para que se lean el título y el usuario. */
   const velo = (g, W, Al) => { g.fillStyle = LT.degradado(g, 0, 0, 0, Al, [0, 'rgba(0,0,0,.34)'], [0.16, 'rgba(0,0,0,.05)'], [0.74, 'rgba(0,0,0,.05)'], [1, 'rgba(0,0,0,.42)']); g.fillRect(0, 0, W, Al); };
   let chico, medio, grande, manchas;
+  /* Un video muy borroso, hecho al vuelo: se encoge y se vuelve a agrandar. */
+  LT.difuso = (c, f, x, y, w, h, W, Al) => {
+    chico = chico || LT.lienzo(1, 1); medio = medio || LT.lienzo(1, 1); grande = grande || LT.lienzo(1, 1);
+    const a = Math.ceil(W / 26), b = Math.ceil(Al / 26);
+    if (chico.width !== a || chico.height !== b) { chico.width = a; chico.height = b; medio.width = Math.ceil(a / 1.8); medio.height = Math.ceil(b / 1.8); grande.width = a * 3; grande.height = b * 3; }
+    cubre(chico.getContext('2d'), f, a, b);
+    medio.getContext('2d').drawImage(chico, 0, 0, medio.width, medio.height);
+    grande.getContext('2d').drawImage(medio, 0, 0, grande.width, grande.height);
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(grande, x, y, w, h);
+  };
+  /* Un video que ya tiene algo que mostrar, o el cuadro ya leído de él. */
+  const sirveVideo = v => !!v && (v.videoWidth ? v.readyState >= 2 : !('videoWidth' in v) && v.width > 2);
   const fondoVivo = (c, e) => {
     const { W, H: Al, t } = e, borroso = (e.p.borroso || 0) * 3.4 * U * e.S;
     c.imageSmoothingEnabled = true;
     // un estilo solo, con «el del estilo»: cada uno trae su lugar
     if (e.propio) return void c.drawImage(capa('propio', e.propio + '|' + (e.p.pal[e.propio] || 0) + '|' + borroso.toFixed(1), e, g => { const E = LT.estilos[e.propio]; E.fondo(g, E.paletas[(e.p.pal[e.propio] || 0) % E.paletas.length], W, Al, e); LT.difuminaTodo(g, borroso); velo(g, W, Al); }), 0, 0, W, Al);
-    if (e.video && e.video.videoWidth && e.video.readyState >= 2) {
+    if (e.album) {
+      LT.album.pinta(c, e);
+      LT.difuminaTodo(c, borroso);
+      velo(c, W, Al);
+    } else if (sirveVideo(e.video)) {
       // el video completo al centro y, si no llena, él mismo difuminado a los lados
       const f = e.video, m = medida(f), forma = (m.w / m.h) / (W / Al);
       if (forma > 0.78 && forma < 1.28) cubre(c, f, W, Al);
       else {
-        chico = chico || LT.lienzo(1, 1); medio = medio || LT.lienzo(1, 1); grande = grande || LT.lienzo(1, 1);
-        const a = Math.ceil(W / 26), b = Math.ceil(Al / 26);
-        if (chico.width !== a || chico.height !== b) { chico.width = a; chico.height = b; medio.width = Math.ceil(a / 1.8); medio.height = Math.ceil(b / 1.8); grande.width = a * 3; grande.height = b * 3; }
-        cubre(chico.getContext('2d'), f, a, b);
-        medio.getContext('2d').drawImage(chico, 0, 0, medio.width, medio.height);
-        grande.getContext('2d').drawImage(medio, 0, 0, grande.width, grande.height);
-        c.imageSmoothingQuality = 'high';
-        c.drawImage(grande, -W * 0.03, -Al * 0.03, W * 1.06, Al * 1.06);
+        LT.difuso(c, f, -W * 0.03, -Al * 0.03, W * 1.06, Al * 1.06, W, Al);
         c.fillStyle = 'rgba(0,0,0,.25)';
         c.fillRect(0, 0, W, Al);
         const r = Math.min(W / m.w, Al / m.h);
@@ -245,9 +255,9 @@
       LT.difuminaTodo(c, borroso);
       velo(c, W, Al);
     } else if (e.foto) {
-      const z = 1.03 + 0.03 * Math.sin(t * 0.13) + 0.016 * (e.golpe || 0) + 0.05 * (e.coro || 0) + (e.hondo || 0), cv = capa('mezcla-foto', e.fotoId + (e.hueco ? '|h' : '') + '|' + borroso.toFixed(1), e, g => {
-        const m = medida(e.foto), forma = (m.w / m.h) / (W / Al), entera = !e.hueco && (forma <= 0.72 || forma >= 1.4);
-        if (!e.hueco && !entera) LT.fondo(g, e, () => {});
+      const z = 1.03 + 0.03 * Math.sin(t * 0.13) + 0.016 * (e.golpe || 0) + 0.05 * (e.coro || 0) + (e.hondo || 0), cv = capa('mezcla-foto', e.fotoId + (e.hueco ? '|h' : '') + (e.entera == null ? '' : e.entera ? '|e' : '|l') + '|' + borroso.toFixed(1), e, g => {
+        const m = medida(e.foto), forma = (m.w / m.h) / (W / Al), entera = !e.hueco && (e.entera == null ? forma <= 0.72 || forma >= 1.4 : e.entera);
+        if (!e.hueco && !entera) cubre(g, e.foto, W, Al);
         else {
           // los bordes de la imagen se funden con lo difuminado
           const r = Math.min(W / m.w, Al / m.h), w = m.w * r, h = m.h * r, k = LT.lienzo(W * e.S, Al * e.S), q = k.getContext('2d');
@@ -272,6 +282,7 @@
         velo(g, W, Al);
       });
       c.drawImage(cv, W / 2 - W * z / 2, Al / 2 - Al * z / 2, W * z, Al * z);
+      LT.album.tono(c, e);
     } else {
       // las manchas de color se pintan en pequeño y se agrandan: se ve igual y cuesta mucho menos
       const base = e.p.color % LT.colores.length, hc = (e.coro || 0) * 0.9, late = e.golpe || 0, otro = LT.colores[PAREJA[base]].t, q = hc < 0.01 ? LT.colores[base].t : LT.colores[base].t.map((x, k) => entreColores(x, otro[k], hc)), R = Math.max(W, Al), w = Math.ceil(W / 14), h = Math.ceil(Al / 14);
@@ -324,12 +335,14 @@
   const GIRA = LT.gira = { notas: 0.16, recibo: 0.14, periodico: 0.18, karaoke: 0.1, brillo: 0.08, recortes: 0.08, chat: 0.06, gigante: 0.06 };
   const entorno = (e, l) => {
     const P = LT.estilos[l.id].paletas;
-    return { ...e, W: 1080, H: 1920, libre: false, foto: null, fotoId: '', imagen: e.video && e.video.videoWidth && e.video.readyState >= 2 ? e.video : e.foto, pal: P[(e.p.pal[l.id] || 0) % P.length], marca: `obj|${e.fam}|${e.p.tamano}|${e.titulo}|${e.artista}` };
+    return { ...e, W: 1080, H: 1920, libre: false, foto: null, fotoId: '', imagen: e.album ? LT.album.deLinea(e, l) : sirveVideo(e.video) ? e.video : e.foto, pal: P[(e.p.pal[l.id] || 0) % P.length], marca: `obj|${e.fam}|${e.p.tamano}|${e.titulo}|${e.artista}` };
   };
+  /* Lo que tapan las redes en un video vertical: el nombre arriba, los botones a la derecha y la descripción abajo. */
+  LT.tapaRed = (p, W, Al) => (p.red && Al > W * 1.5 ? { arriba: Al * 0.115, abajo: Al * 0.215, lado: W * 0.12, izq: W * 0.03 } : null);
   const acomoda = (c, e, lineas) => {
-    const u = e.hueco, clave = `${e.version}|${e.W}x${e.H}|${e.S.toFixed(3)}|${lineas.length}|${lineas[0].t}|${u ? [u.x, u.y, u.w, u.h].map(Math.round) : ''}|${e.arriba}|${e.abajo}|${e.p.lugar}|${e.partes ? lineas.map(l => (l.limpia || '-')[0]).join('') : ''}|${lineas.map(l => l.id0 || l.id).join()}|${lineas.map(l => (l.iconos || []).length).join('')}|${(e.tapas || []).map(q => [q.x, q.y, q.w, q.h, q.t0 * 10, q.t1 * 10].map(Math.round).join()).join(';')}`;
+    const u = e.hueco, clave = `${e.version}|${e.W}x${e.H}|${e.S.toFixed(3)}|${lineas.length}|${lineas[0].t}|${u ? [u.x, u.y, u.w, u.h].map(Math.round) : ''}|${e.arriba}|${e.abajo}|${e.lado}|${e.p.lugar}|${e.partes ? lineas.map(l => (l.limpia || '-')[0]).join('') : ''}|${lineas.map(l => l.id0 || l.id).join()}|${lineas.map(l => (l.iconos || []).length).join('')}|${(e.tapas || []).map(q => [q.x, q.y, q.w, q.h, q.t0 * 10, q.t1 * 10].map(Math.round).join()).join(';')}`;
     if (acomodos.has(clave)) return acomodos.get(clave);
-    const { W, H: Al } = e, x0 = 2.6 * U, x1 = W - 2.6 * U, y0 = e.arriba, y1 = Al - e.abajo, alta = Al > W * 1.2, ancha = W > Al * 1.2;
+    const { W, H: Al } = e, x0 = 2.6 * U + (e.lado ? W * 0.03 : 0), x1 = W - 2.6 * U - e.lado, y0 = e.arriba, y1 = Al - e.abajo, alta = Al > W * 1.2, ancha = W > Al * 1.2;
     const foco = e.p.enfoca === false || e.mini ? 1 : 1.13, max = W * (alta ? (u ? 0.52 : 0.6) : ancha ? 0.32 : 0.5) * (e.mini ? 1.25 : 1) * foco, libre = (x1 - x0) * (y1 - y0) - (u ? (u.w + 3 * U) * (u.h + 3 * U) : 0);
     // con el video en medio, cada tarjeta debe caber en una de las franjas libres
     const franja = u ? Math.max(u.y - y0, y1 - u.y - u.h) - 3 * U : y1 - y0, costado = u ? Math.max(u.x - x0, x1 - u.x - u.w) - 3 * U : W;
@@ -431,13 +444,15 @@
   LT.pintaMezcla = (c, base, lineas, i, t, detras, propio) => {
     const e = { ...base, t, lineas, propio: propio && LT.estilos[propio].fondo ? propio : '', k: base.p.tamano, fam: base.p.letras.join('+') }, { W, H: Al, p } = e;
     const callada = e.mini || (e.hueco && e.hueco.chico), titulo = p.verTitulo && !callada ? [p.titulo, p.artista].filter(Boolean).join(' - ') : '', firma = callada ? '' : p.firma;
-    e.arriba = (titulo ? 9 : 3) * U;
-    e.abajo = (firma ? 10.5 : 3.4) * U;
+    const red = e.hueco || e.mini ? null : LT.tapaRed(p, W, Al), bajo = p.lugar === 'abajo' && !e.hueco;
+    e.arriba = (titulo ? 9 : 3) * U + (red ? red.arriba - 2.4 * U : 0);
+    e.abajo = (firma ? 10.5 : 3.4) * U + (red ? red.abajo - 2 * U : 0);
+    e.lado = red ? red.lado : 0;
     fondoVivo(c, e);
     if (p.oscuro) { c.fillStyle = `rgba(0,0,0,${(p.oscuro * 0.85).toFixed(3)})`; c.fillRect(0, 0, W, Al); }
     const nada = e.hueco && e.hueco.nada, { r, K } = nada ? {} : acomoda(c, e, lineas);
     // qué partes tapan las tarjetas cuando suena la línea n: así la luna o un carro salen donde se vean
-    base.ocupa = n => { if (nada) return []; if (!e.libre) return [{ x: W / 2, y: Al / 2, w: 64 * U, h: Al * 0.7 }]; const k = Math.max(0, lineas.findIndex(l => l.n === n)); return r.filter((a, j) => j <= k + 1 && a.fin > k).flatMap(a => [a, ...a.ic]); };
+    base.ocupa = n => { if (nada) return []; if (!e.libre) return [bajo ? { x: W / 2, y: Al * 0.8, w: 90 * U, h: Al * 0.26 } : { x: W / 2, y: Al / 2, w: 64 * U, h: Al * 0.7 }]; const k = Math.max(0, lineas.findIndex(l => l.n === n)); return r.filter((a, j) => j <= k + 1 && a.fin > k).flatMap(a => [a, ...a.ic]); };
     detras(c);
     if (nada) return;       // el campo es tan chico que solo cabe el video
     if (e.rastro) LT.enPantalla.r = r;
@@ -503,21 +518,21 @@
       }
     } else {
       // al centro: la nueva entra abajo y empuja a las anteriores hacia arriba
-      const u = e.hueco, sube = u && u.y - e.arriba > Al - e.abajo - u.y - u.h, y0 = u && !sube ? u.y + u.h + 2 * U : e.arriba, y1 = sube ? u.y - 2 * U : Al - e.abajo, k = suave((t - lineas[i].t) / 0.32), baja = !u && (e.tapas || []).reduce((v, q) => { const w = suave((e.tg - q.t0 + 0.01) / (q.t0 > lineas[0].t + 0.5 ? 0.35 : 0.01)) * suave((q.t1 - e.tg) / 0.35); return w > 0 ? Math.max(v, w * (q.y + q.h / 2 + r[i].h / 2 + 1.5 * U - Al * 0.52)) : v; }, 0), cy = u ? (y0 + y1) / 2 : Math.min(Al * 0.52 + baja, Math.max(Al * 0.52, y1 - r[i].h / 2));
+      const u = e.hueco, medio = Al * (bajo ? (Al > W * 1.2 ? 0.8 : 0.78) : 0.52), cx = (W - e.lado + (e.lado ? W * 0.03 : 0)) / 2, sube = u && u.y - e.arriba > Al - e.abajo - u.y - u.h, y0 = u && !sube ? u.y + u.h + 2 * U : e.arriba, y1 = sube ? u.y - 2 * U : Al - e.abajo, k = suave((t - lineas[i].t) / 0.32), baja = !u && (e.tapas || []).reduce((v, q) => { const w = suave((e.tg - q.t0 + 0.01) / (q.t0 > lineas[0].t + 0.5 ? 0.35 : 0.01)) * suave((q.t1 - e.tg) / 0.35); return w > 0 ? Math.max(v, w * (q.y + q.h / 2 + r[i].h / 2 + 1.5 * U - medio)) : v; }, 0), cy = u ? (y0 + y1) / 2 : bajo ? Math.min(medio, y1 - r[i].h / 2) : Math.min(medio + baja, Math.max(medio, y1 - r[i].h / 2));
       const salto = n => r[n].h / 2 + r[n + 1].h / 2 + 2.4 * U, fila = [];
       let y = cy + (i ? (1 - k) * salto(i - 1) : 0);
-      for (let n = i; n >= Math.max(0, i - 4); n--) {
+      for (let n = i; n >= Math.max(0, i - (bajo ? 1 : 4)); n--) {
         if (n < i) y -= salto(n);
         if (y + r[n].h / 2 < y0 - (u ? 0 : 6 * U)) break;
-        fila.push([n, y, (n === i ? 1 : lim((y - r[n].h / 2 - y0 + 8 * U) / (8 * U))) * limpio(n)]);
+        fila.push([n, y, (n === i ? 1 : bajo ? 1 - k : lim((y - r[n].h / 2 - y0 + 8 * U) / (8 * U))) * limpio(n)]);
       }
       // la nueva va de última para que ninguna la tape
-      fila.reverse().forEach(([n, y, alfa]) => { const sal = alfa < 1 && salida(n); if (sal) { if (alfa > 0.02) pintaUna(n, W / 2, y, r[n].z, 1, sal, (1 - alfa) * sal.dura); } else pintaUna(n, W / 2, y, r[n].z, alfa); });
+      fila.reverse().forEach(([n, y, alfa]) => { const sal = alfa < 1 && salida(n); if (sal) { if (alfa > 0.02) pintaUna(n, cx, y, r[n].z, 1, sal, (1 - alfa) * sal.dura); } else pintaUna(n, cx, y, r[n].z, alfa); });
     }
-    LT.pintaTextos(c, e, titulo, firma);
+    LT.pintaTextos(c, e, titulo, firma, 5.6 + (red ? (red.abajo - 2 * U) / U : 0), red ? red.arriba - 2.4 * U : 0);
   };
   /* El título arriba y el usuario abajo. */
-  LT.pintaTextos = (c, e, titulo, firma, sube = 5.6) => {
+  LT.pintaTextos = (c, e, titulo, firma, sube = 5.6, baja = 0) => {
     const { W, H: Al } = e, z = e.camara || 1;
     if (!titulo && !firma) return;
     c.save();
@@ -527,7 +542,7 @@
     c.textBaseline = 'middle';
     c.fillStyle = '#fff';
     sombra(c, e.S, 'rgba(0,0,0,.9)', 1 * U, 0, 0.25 * U);
-    if (titulo) { c.font = tipo(3.1 * U, 'figtree', 700); c.fillText(LT.recorta(c, titulo, W - 8 * U), W / 2, 5 * U); }
+    if (titulo) { c.font = tipo(3.1 * U, 'figtree', 700); c.fillText(LT.recorta(c, titulo, W - 8 * U), W / 2, 5 * U + baja); }
     if (firma) { c.font = tipo(4 * U, 'figtree', 700); c.fillText(LT.recorta(c, firma, W - 8 * U), W / 2, Al - sube * U); }
     sinSombra(c);
     c.restore();

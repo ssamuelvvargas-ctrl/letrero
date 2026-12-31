@@ -30,7 +30,22 @@
 
   /* El sonido de un archivo, ya abierto. `hz` baja la calidad cuando solo se quiere medir. */
   LT.abreSonido = async (blob, hz, canales = 2) => {
-    const C = window.OfflineAudioContext || window.webkitOfflineAudioContext, datos = await blob.arrayBuffer();
+    const C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    // de un video grande se saca primero el sonido, para no abrirlo entero
+    const solo = await LT.soloSonido(blob).catch(() => null);
+    if (solo) try {
+      const s = await decodifica(C, await solo.blob.arrayBuffer(), hz, canales), k = Math.round(solo.corre * s.sampleRate);
+      if (s.duration > 0.5) return k ? corre(s, k) : s;
+    } catch { /* se intenta con el archivo completo */ }
+    return decodifica(C, await blob.arrayBuffer(), hz, canales);
+  };
+  /* Quita `k` muestras del comienzo; si es negativo, agrega silencio. */
+  const corre = (s, k) => {
+    const n = Math.max(1, s.length - k), r = new AudioBuffer({ length: n, numberOfChannels: s.numberOfChannels, sampleRate: s.sampleRate });
+    for (let c = 0; c < s.numberOfChannels; c++) r.copyToChannel(k > 0 ? s.getChannelData(c).subarray(k) : s.getChannelData(c), c, Math.max(0, -k));
+    return r;
+  };
+  const decodifica = (C, datos, hz, canales) => {
     let ctx;
     try { ctx = new C(canales, 1, hz); } catch { ctx = new C(canales, 1, 44100); }
     return new Promise((bien, mal) => { const r = ctx.decodeAudioData(datos, bien, e => mal(e || new Error('No se pudo leer el sonido.'))); if (r && r.then) r.then(bien, mal); });

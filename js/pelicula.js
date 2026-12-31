@@ -23,6 +23,8 @@
       const v = p.trozos, paso = p.tipo === 'vide' ? 1 / p.fps : 0;
       p.duras = v.map(x => Math.max(1, Math.round(x.dura * p.escala)));
       if (p.tipo === 'vide') { let a = 0; p.duras = v.map((_, k) => { const b = Math.round((k + 1) * paso * p.escala), d = b - a; a = b; return d; }); }
+      // cada bloque de AAC trae 1024 muestras, diga lo que diga el codificador: hay celulares que reportan otra duración
+      else if (p.codec === 'aac') p.duras = v.map(() => 1024);
       p.dura = p.duras.reduce((s, x) => s + x, 0);
       // si el codificador entrega cuadros desordenados, se anota cuándo se muestra cada uno
       let d = 0;
@@ -136,6 +138,7 @@
       let reloj = performance.now();
       for (let k = 0; k < total; k++) {
         if (!o.sigue()) return null;
+        LT.cuadroNuevo();
         await o.pinta(desde + k / fps, k);
         const f = new VideoFrame(lienzo, { alpha: 'discard', timestamp: Math.round(k * 1e6 / fps), duration: Math.round(1e6 / fps) });
         enc.encode(f, { keyFrame: k % (fps * 2) === 0 });

@@ -136,7 +136,7 @@
   LT.pintaPausa = (c, e, d) => {
     const { W, H } = e;
     if (!(d.pausa > 0.01) || e.hueco) return;
-    if (!e.video && !e.propia) {
+    if (!e.video && !e.propia && !e.album) {
       c.save();
       c.globalAlpha *= 0.32 * d.pausa;
       c.fillStyle = '#000';

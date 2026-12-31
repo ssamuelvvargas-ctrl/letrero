@@ -9,12 +9,15 @@
   const TAU = Math.PI * 2, BORDE = 7 * U;
 
   /* ---------- Hojas para dibujar aparte ---------- */
-  /* Se reutilizan siempre las mismas: el iPhone se queda sin memoria si se crean lienzos a cada rato. */
-  const hojas = new Map();
+  /* Se reutilizan siempre las mismas: el iPhone se queda sin memoria si se crean lienzos a cada rato.
+     Pero dentro de un mismo cuadro no se repite ninguna: Safari dibuja con retraso, y si la hoja ya cambió, sale la tarjeta que no es. */
+  const hojas = new Map(), van = new Map(), TOPE = 8;
+  LT.cuadroNuevo = () => van.clear();
   const hoja = LT.hoja = (nombre, w, h) => {
-    const a = Math.max(2, Math.ceil(w)) + 2, b = Math.max(2, Math.ceil(h)) + 2;
-    let k = hojas.get(nombre);
-    if (!k) hojas.set(nombre, k = LT.lienzo(a, b));
+    const a = Math.max(2, Math.ceil(w)) + 2, b = Math.max(2, Math.ceil(h)) + 2, n = van.get(nombre) || 0, clave = nombre + '#' + n % TOPE;
+    van.set(nombre, n + 1);
+    let k = hojas.get(clave);
+    if (!k) hojas.set(clave, k = LT.lienzo(a, b));
     else if (k.width < a || k.height < b) { k.width = Math.max(k.width, a); k.height = Math.max(k.height, b); }
     const g = k.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);

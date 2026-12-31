@@ -9,7 +9,6 @@
   let p = LT.proyectoNuevo(), musica = null, fuente = 'archivo', esMuestra = true, nombreAudio = '';
   let version = 1, sucio = true, panel = 'estilos', marcada = -1, elegida = -1, activo = 'ventana';   // marcada: la que suena; elegida: la que tocó la persona
   let letraSuelta = false;   // la persona puso la letra antes que la canción
-  let videoFondo = null;     // un video sin sonido puesto detrás de la letra
   let foto = null, fotoId = 0, fotoDatos = '', grabando = null, cuenta = null, marcando = null, vuelta = 0, videoListo = null;
 
   /* ---------- Avisos ---------- */
@@ -130,7 +129,9 @@
     notaSonido();
   };
   const preparado = desde => preparados[desde] || (preparados[desde] = LT.preparar(p, desde, totalCancion()));
-  const videoActual = () => (videoFondo ? videoFondo.el : (musica && musica.video) || null);
+  const videoActual = () => (musica && musica.video) || null;
+  /* Las fotos y los videos que puso la persona, en su orden. */
+  const suyas = () => LT.album.lista(p);
   /* Con YouTube la escena llena todo el campo y el video va dentro, en un hueco donde no se dibuja nada. */
   const conYt = () => fuente === 'youtube' && musica instanceof LT.YouTube;
   let vista = LT.formatos['9:16'], ytAlto = false;
@@ -146,7 +147,7 @@
       const l = preparado(desde).lineas, k = Math.max(0, LT.buscar(l, Math.max(t, desde))), x = l[k];
       t = ens == null ? Math.max(t, x.t + (x.ws ? Math.min(Math.max(1.1, x.ws[x.ws.length - 1].i + 0.35), Math.max(0.3, x.fin - x.t - 0.05)) : Math.min(Math.max(1.1, x.voz * 0.85), (x.fin - x.t) * 0.9))) : Math.min(x.t + ens, x.fin - 0.02);
     }
-    LT.cuadro(c, lienzo, LT.ultimoCuadro = { ...f, S: lienzo.width / f.W, t: Math.max(t, desde), p, listo: preparado(desde), foto, fotoId: 'f' + fotoId, video: videoActual(), junta: !!f.hueco, version, total: totalCancion(), nivel: m ? m.nivel() : 0, espectro: m && m.espectro ? m.espectro() : null, ritmo: ritmo(), rastro: !grabando, fijo: quieta && ens == null, quieta: quieta ? v => manos.esLa(v) : null, tramo: [p.inicio, hastaDonde()], tg, guardaPrimero: !!grabando });
+    LT.cuadro(c, lienzo, LT.ultimoCuadro = { ...f, S: lienzo.width / f.W, t: Math.max(t, desde), p, listo: preparado(desde), foto, fotoId: 'f' + fotoId, video: grabando && grabando.cinta ? grabando.cinta.lienzo : videoActual(), junta: !!f.hueco, teles: !(grabando && grabando.pelicula), corre: !!m && m.sonando, fina: !!grabando, cintas: grabando && grabando.cintas || null, version, total: totalCancion(), nivel: m ? m.nivel() : 0, espectro: m && m.espectro ? m.espectro() : null, ritmo: ritmo(), rastro: !grabando, fijo: quieta && ens == null, quieta: quieta ? v => manos.esLa(v) : null, tramo: [p.inicio, hastaDonde()], tg, guardaPrimero: !!grabando });
     if (!grabando) manos.sigue();
   };
   /* Dónde va el video dentro de un campo de `an` por `al` pixeles. YouTube pide al menos 200 por 200. */
@@ -160,6 +161,13 @@
     const nada = alto < 56 && lado < 110;
     if (!nada && y < (p.verTitulo || p.firma ? 164 : 110) && x < 170) { if (alto >= lado * 0.6) y = alto - (p.firma ? Math.min(alto * 0.3, Math.min(an, al) * 0.084) : 0); else if (y < 110) x = 0; }
     return { x, y, w, h, nada, chico: Math.max(y, alto - y) < 130 && Math.max(x, lado - x) < 170 };
+  };
+  let estirando = false;
+  /* En Grabar se ve por encima, sin quedar en el video, más o menos dónde van los botones de la red. */
+  const pintaRed = () => {
+    const c = $('capa-red'), si = p.red && panel === 'grabar' && !grabando && !conYt() && p.formato === '9:16';
+    c.toggleAttribute('hidden', !si);
+    if (si) { c.style.width = lienzo.style.width; c.style.height = lienzo.style.height; }
   };
   const ajustar = () => {
     const r = $('escena').getBoundingClientRect(), yt = conYt();
@@ -178,9 +186,11 @@
     const f = vista, k = Math.min(r.width / f.W, r.height / f.H), dpr = Math.min(3, window.devicePixelRatio || 1);
     lienzo.style.width = Math.floor(f.W * k + 0.01) + 'px';
     lienzo.style.height = Math.floor(f.H * k + 0.01) + 'px';
+    if (estirando) return;               // mientras se arrastra la barra solo se estira: se vuelve a dibujar al soltar
     const S = grabando ? p.calidad / 1080 : Math.min(1, Math.ceil(k * dpr * 50) / 50);
     const w = Math.round(f.W * S), h = Math.round(f.H * S);
     if (lienzo.width !== w || lienzo.height !== h) { lienzo.width = w; lienzo.height = h; }
+    pintaRed();
     sucio = true;
     marcas();
   };
@@ -280,7 +290,7 @@
     const s = (musica && musica.sonando) || cuenta;
     $('play').setAttribute('aria-label', s ? 'Pausar' : 'Reproducir');
     $('play').querySelector('use').setAttribute('href', s ? '#i-pausa' : '#i-play');
-    despierta(!!s || !!grabando);
+    despierta(!!s || !!grabando || !!espera);
   };
   /* Que la pantalla del celular no se apague mientras corre la letra. */
   let vela = null, quiereVela = false;
@@ -299,8 +309,10 @@
   const tocar = async () => {
     if (grabando) return;
     if (cuenta) return paraCuenta();
+    if (espera) dejaEspera();
     if (musica.sonando) { musica.pausar(); return botonPlay(); }
     pausaPedida = 0;
+    LT.album.bendice(p);
     if (totalCancion() && musica.tiempo >= totalCancion() - 0.15) musica.ir(p.inicio);
     if (fuente === 'spotify') {
       const paso = n => {
@@ -336,6 +348,30 @@
     ajustar();
   };
   $('grande').onclick = () => enGrande(!document.body.classList.contains('en-grande'));
+  /* En el celular, la barra de arriba de las secciones se arrastra: hacia abajo crece el video y hacia arriba crecen los controles. Un toque la baja y otro la sube. */
+  const tira = { min: 64, alto: 0, baja: false }, raiz = document.documentElement;
+  const ponAlto = (px, guardar) => {
+    const H = innerHeight, v = px == null ? null : Math.max(tira.min, Math.min(H * 0.74, px));
+    tira.baja = v != null && v < 118;
+    if (tira.baja && guardar) raiz.style.setProperty('--alto', tira.min + 'px'); else if (v == null) raiz.style.removeProperty('--alto'); else raiz.style.setProperty('--alto', Math.round(v) + 'px');
+    $('tirador').setAttribute('aria-expanded', !tira.baja);
+    $('tirador').setAttribute('aria-label', tira.baja ? 'Mostrar los controles' : 'Agrandar el video');
+    if (guardar) try { v == null || tira.baja ? localStorage.removeItem('letrero:alto') : localStorage.setItem('letrero:alto', (v / H).toFixed(3)); } catch { /* da igual */ }
+  };
+  try { const v = +localStorage.getItem('letrero:alto'); if (v > 0.2 && v < 0.75) ponAlto(v * innerHeight); } catch { /* queda como viene */ }
+  $('tirador').onpointerdown = ev => {
+    const y0 = ev.clientY, h0 = document.querySelector('.mesa').getBoundingClientRect().height;
+    let movio = false;
+    $('tirador').setPointerCapture(ev.pointerId);
+    $('tirador').onpointermove = e => { if (!movio && Math.abs(e.clientY - y0) < 5) return; movio = estirando = true; ponAlto(h0 - (e.clientY - y0)); };
+    $('tirador').onpointerup = $('tirador').onpointercancel = e => {
+      $('tirador').onpointermove = $('tirador').onpointerup = $('tirador').onpointercancel = null;
+      estirando = false;
+      if (movio) { ponAlto(h0 - (e.clientY - y0), true); tira.seco = performance.now(); }
+      ajustar();
+    };
+  };
+  $('tirador').onclick = () => { if (tira.seco && performance.now() - tira.seco < 400) return; ponAlto(tira.baja ? null : tira.min, true); };
 
   /* ---------- Canción ---------- */
   const ponMusica = async (m, pos = 0) => {
@@ -372,7 +408,7 @@
     $('inicio').value = '0:00';
     $('resultados').replaceChildren();
     marcada = elegida = -1;
-    if (conVideo) { quitaFoto(); quitaVideo(); p.fondo = 'foto'; pintaFondo(); } else if (d.caratula) await ponFoto(d.caratula, true); else quitaFoto();
+    if (conVideo) { p.fotos = []; quitaFoto(); p.fondo = 'foto'; pintaFondo(); } else if (d.caratula) await ponFoto(d.caratula); else quitaFoto();
     if (d.letra && !propias.length) {
       const l = LT.leerLetra(d.letra, p.artista);
       if (l.lineas.length > 2) { p.lineas = l.lineas; aviso('Tu archivo ya traía la letra.'); }
@@ -411,7 +447,7 @@
     } catch (e) { if (mia === vuelta) { irA('letra'); aviso(red(e)); } }
     return null;
   };
-  const caratulaSola = async mia => { try { const b = await LT.buscarCaratula(p.titulo, p.artista, () => mia === vuelta && !foto && !videoActual()); if (mia === vuelta && !foto && !videoActual()) await ponFoto(b, true); } catch { /* sin carátula: queda el fondo del estilo */ } };
+  const caratulaSola = async mia => { try { const b = await LT.buscarCaratula(p.titulo, p.artista, () => mia === vuelta && !foto && !videoActual()); if (mia === vuelta && !foto && !videoActual()) await ponFoto(b); } catch { /* sin carátula: queda el fondo del estilo */ } };
   const red = e => (e instanceof TypeError ? 'No hay conexión con el buscador. Revisa tu internet.' : e.message);
 
   const ponFuente = v => {
@@ -449,14 +485,15 @@
     analiza(m, f);
     nombreAudio = f.name;
     $('nombre-audio').textContent = f.name + ', ' + LT.reloj(m.total);
-    if (m.video) { quitaVideo(); p.fondo = 'foto'; pintaFondo(); cambia(); }
+    if (f.size < 2e8) LT.metelo('cancion', { id: 'actual', nombre: f.name, blob: f, cuando: Date.now() }).catch(() => {});      // queda guardada aquí: al volver no hay que elegirla otra vez
+    if (m.video && (!mia || !suyas().length)) { p.fotos = []; p.fondo = 'foto'; pintaFondo(); cambia(); }
     if (llega) return cuadraSola({ antes: 'Aquí sigue tu letra, con tus estilos.' });
     if (mia && p.lineas.length) return afina();    // la misma canción de antes: se conserva todo lo hecho
     p.nombreMismo = f.name + f.size;
     const vez = vuelta, sabida = ponCuadrada('archivo:' + p.nombreMismo), d = await LT.leerArchivo(f);
     if (!sabida) return cancionNueva(d);
     afina();
-    if (m.video) { p.fondo = 'foto'; pintaFondo(); cambia(); } else if (d.caratula) await ponFoto(d.caratula, true); else if (!enClaude) caratulaSola(vez);
+    if (m.video) { p.fondo = 'foto'; pintaFondo(); cambia(); } else if (d.caratula) await ponFoto(d.caratula); else if (!enClaude) caratulaSola(vez);
   };
   $('f-audio').onchange = ev => { ponAudio(ev.target.files[0]); ev.target.value = ''; };
   for (const ev of ['dragenter', 'dragover', 'dragleave', 'drop']) addEventListener(ev, e => {
@@ -464,9 +501,9 @@
     e.preventDefault();
     $('soltar').classList.toggle('encima', ev === 'dragenter' || ev === 'dragover');
     if (ev !== 'drop') return;
-    const f = e.dataTransfer.files[0];
+    const fs = [...e.dataTransfer.files], f = fs[0];
     if (!f) return;
-    if (/^image\//.test(f.type)) ponFoto(f); else if (/\.(lrc|srt|vtt|txt)$/i.test(f.name)) f.text().then(usaTexto); else ponAudio(f);
+    if (LT.album.esImagen(f) || (fs.length > 1 && fs.every(x => LT.album.esImagen(x) || LT.album.esVideo(x)))) sumaFotos(fs); else if (/\.(lrc|srt|vtt|txt)$/i.test(f.name)) f.text().then(usaTexto); else ponAudio(f);
   });
 
   const cargaYt = async (pos = 0) => {
@@ -475,7 +512,6 @@
     if (location.protocol === 'file:') return aviso('YouTube solo funciona si abres el programa con su iniciador. Lee LEEME.txt.', 9000);
     aviso('Cargando el video…', 20000);
     ytAlto = d.alto;
-    quitaVideo();
     cambiando = p.ytMismo !== d.id;
     const m = new LT.YouTube(d.id, $('yt-caja')), carga = ponMusica(m, pos);
     ajustar();
@@ -521,37 +557,14 @@
     } else if (esMuestra && fuente === 'spotify') { esMuestra = false; p.lineas = []; pintaLetra(); cambia(); }
   };
 
-  /* ---------- Fondo con carátula o foto ---------- */
-  const quitaVideo = () => { if (!videoFondo) return; videoFondo.el.remove(); URL.revokeObjectURL(videoFondo.url); videoFondo = null; };
-  const ponVideo = f => new Promise(listo => {
-    const el = document.createElement('video'), url = URL.createObjectURL(f);
-    Object.assign(el, { muted: true, loop: true, playsInline: true, preload: 'auto', className: 'escondido' });
-    el.setAttribute('playsinline', '');
-    el.setAttribute('muted', '');
-    el.onloadeddata = el.onseeked = () => { sucio = true; pintaFondo(); };
-    el.onloadedmetadata = () => {
-      if (!el.videoWidth) return el.onerror();
-      el.currentTime = 0.01;             // para que el celular muestre el primer cuadro sin esperar el play
-      quitaVideo();
-      videoFondo = { el, url };
-      p.fondo = 'foto';
-      pintaFondo();
-      cambia();
-      listo(true);
-    };
-    el.onerror = () => { el.remove(); URL.revokeObjectURL(url); aviso('Ese video no se pudo abrir aquí. Prueba con un MP4.'); listo(false); };
-    el.src = url;
-    document.body.append(el);
-    el.load();
-  });
-  const ponFoto = async (blob, sola) => {
+  /* ---------- Fondo: la carátula, o las fotos y los videos de la persona ---------- */
+  const ponFoto = async blob => {
     let img;
-    try { img = await createImageBitmap(blob); } catch { if (!sola) aviso('Esa imagen no se pudo abrir. Prueba con JPG o PNG.'); return; }
+    try { img = await createImageBitmap(blob); } catch { return; }
     const k = Math.min(1, 1400 / Math.max(img.width, img.height)), cv = LT.lienzo(img.width * k, img.height * k);
     const g = cv.getContext('2d');
     g.imageSmoothingQuality = 'high';
     g.drawImage(img, 0, 0, cv.width, cv.height);
-    if (!sola) quitaVideo();
     foto = cv;
     fotoId++;
     p.fondo = 'foto';
@@ -562,7 +575,7 @@
     pintaFondo();
     cambia();
   };
-  const quitaFoto = () => { foto = null; fotoDatos = ''; if (p.fondo === 'foto') p.fondo = 'estilo'; guardaFoto(); pintaFondo(); };
+  const quitaFoto = () => { foto = null; fotoDatos = ''; if (p.fondo === 'foto' && !suyas().length) p.fondo = 'estilo'; guardaFoto(); pintaFondo(); };
   const pintaFondo = () => {
     // mezclados, cada tarjeta es de un estilo distinto: no hay un fondo «del estilo»
     const juntos = p.juntos && p.estilos.length > 1, v = juntos && p.fondo === 'estilo' ? 'color' : p.fondo;
@@ -581,7 +594,8 @@
     if (panel === 'fondo') pintaCoro();
     $('zona-entrada').hidden = !sueltas;       // los que tienen escena propia ya traen su entrada
     document.querySelectorAll('[data-ir=anima]').forEach(b => { b.hidden = !sueltas; });
-    const m = $('foto-mini'), im = videoActual() || foto, w = im && (im.videoWidth || im.width), h = im && (im.videoHeight || im.height);
+    pintaAlbum();
+    const m = $('foto-mini'), im = suyas().length ? null : videoActual() || foto, w = im && (im.videoWidth || im.width), h = im && (im.videoHeight || im.height);
     m.hidden = !im;
     if (im) { const g = m.getContext('2d'), r = Math.max(144 / w, 144 / h); g.drawImage(im, (144 - w * r) / 2, (144 - h * r) / 2, w * r, h * r); }
   };
@@ -610,7 +624,107 @@
     $('nota-coro').textContent = p.coro === false ? 'Sale más grande y con otro color de fondo.' : n ? `Lo encontré ${n} ${n > 1 ? 'veces' : 'vez'}: sale más grande y con otro color de fondo.` : 'En esta letra no encontré uno que se repita.';
   };
   $('fondo').onclick = ev => { const v = ev.target.dataset.v; if (!v) return; p.fondo = v; pintaFondo(); cambia(); };
-  $('f-foto').onchange = ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name) ? ponVideo(f) : ponFoto(f); };
+  /* ---------- Las fotos y los videos de la persona ---------- */
+  let fotoElegida = '', albumDe = '';
+  const idFoto = x => x.split('~')[0], pideFotos = () => $('f-foto').click(), varias = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+  const planFotos = () => { const l = suyas(); return l.length ? LT.album.plan(l, preparado(p.inicio), ritmo(), totalCancion(), [p.inicio, hastaDonde()], p, conYt()) : null; };
+  /* Muestra lo que se acaba de cambiar: el pedazo donde entra el coro, sin sonido. */
+  const ensayaFotos = () => { if (!suyas().length) return; const P = partesDe(), fin = hastaDonde(), c = P && P.coros.find(x => x.t0 > p.inicio + 3 && x.t0 < fin - 2); ensayaDesde(c ? Math.max(p.inicio, c.t0 - 3.5) : p.inicio, Math.min(8, fin - p.inicio)); };
+  const sumaFotos = async archivos => {
+    if (grabando || !archivos.length) return;
+    const l = archivos.filter(f => LT.album.esImagen(f) || LT.album.esVideo(f)), caben = LT.album.tope - p.fotos.length;
+    if (!l.length) return aviso('Elige fotos o videos: JPG, PNG, HEIC o MP4.');
+    if (caben <= 0) return aviso(`Caben hasta ${LT.album.tope}. Quita alguna para agregar otra.`);
+    const van = l.slice(0, caben), primera = !suyas().length, dice = (k, n) => aviso(n > 1 ? `Abriendo ${k} de ${n}…` : 'Abriendo…', 60000);
+    dice(1, van.length);
+    const r = await LT.album.agrega(van, dice), sin = r.malas ? ` ${varias(r.malas, 'no se pudo abrir', 'no se pudieron abrir')}${r.heic ? ': en este navegador no abre el formato HEIC, pásalas a JPG' : ''}.` : '';
+    if (!r.ids.length) return aviso(r.heic ? 'Este navegador no abre fotos HEIC. Pásalas a JPG, o agrégalas desde el iPhone.' : 'No pude abrir ese archivo. Prueba con JPG, PNG o MP4.', 7000);
+    p.fotos = [...p.fotos, ...r.ids];
+    p.fondo = 'foto';
+    if (primera) { p.borroso = 0; p.oscuro = Math.min(p.oscuro, 0.25); }      // son para verlas
+    fotoElegida = '';
+    pintaFondo();
+    cambia();
+    const n = suyas().length, q = planFotos(), video = suyas()[0].m.tipo === 'video';
+    aviso((n === 1 ? (video ? 'Listo: tu video va detrás de la letra.' : 'Listo: tu foto va detrás de la letra. Si agregas más, cambian con la canción.') : `Listo: ${n} en tu video.` + (q && q.modo === 'musica' ? ' Cambian con la canción, y en el coro más rápido.' : '')) + sin, 7000);
+    ensayaFotos();
+  };
+  $('f-foto').onchange = ev => { const l = [...ev.target.files]; ev.target.value = ''; sumaFotos(l); };
+  $('mis-fotos').onclick = () => { if (!suyas().length) return pideFotos(); irA('fondo'); $('p-fondo').scrollTop = 0; };
+  const chipsDe = (caja, lista, campo) => { for (const [v, n] of lista) { const b = document.createElement('button'); b.type = 'button'; b.dataset.v = v; b.textContent = n; b.onclick = () => { p[campo] = v; pintaFondo(); cambia({ sinMinis: true }); ensayaFotos(); }; caja.append(b); } };
+  chipsDe($('album-paso'), LT.pasosAlbum, 'fotosPaso');
+  chipsDe($('album-tono'), LT.tonosAlbum, 'fotosTono');
+  const pintaAlbum = () => {
+    const l = suyas(), n = l.length, uno = n === 1 ? l[0].m.tipo : '', clave = p.fotos.join() + LT.album.version + fotoElegida;
+    $('mis-fotos').textContent = n ? 'Cambiar mis fotos y videos' : 'Ponerle mis fotos o videos';
+    $('album').classList.toggle('vacio', !n);
+    $('zona-ideas').classList.toggle('con-fotos', !!n);
+    if (clave !== albumDe) {
+      albumDe = clave;
+      if (!l.some(x => x.m.id === fotoElegida)) fotoElegida = '';
+      const mas = document.createElement('button'), va = $('album').scrollLeft;
+      mas.type = 'button';
+      mas.className = 'mas';
+      mas.innerHTML = n ? '<i aria-hidden="true">+</i><span>Agregar</span>' : '<strong>Agregar fotos o videos</strong><span>Elige varias: cambian con la canción. No salen de tu equipo.</span>';
+      mas.onclick = pideFotos;
+      $('album').replaceChildren(mas, ...l.map((x, k) => {
+        const b = document.createElement('button'), cv = LT.lienzo(132, 132), t = document.createElement('b');
+        b.type = 'button';
+        LT.cubre(cv.getContext('2d'), x.m.chico, 132, 132);
+        t.textContent = x.m.tipo === 'video' ? LT.reloj(Math.max(1, x.m.dura)) : k + 1;
+        b.setAttribute('aria-label', `${x.m.tipo === 'video' ? 'Video' : 'Foto'} ${k + 1} de ${n}`);
+        b.setAttribute('aria-pressed', x.m.id === fotoElegida);
+        b.append(cv, t);
+        b.onclick = () => {
+          fotoElegida = fotoElegida === x.m.id ? '' : x.m.id;
+          pintaAlbum();
+          const q = planFotos(), y = q && fotoElegida && q.tomas.find(y => y.m === x.m && y.t1 > p.inicio + 0.2);
+          if (y && !musica.sonando) saltar(Math.max(y.t0, p.inicio) + Math.min(0.9, (y.t1 - y.t0) * 0.6));
+        };
+        return b;
+      }));
+      $('album').scrollLeft = va;
+    }
+    const x = l.find(x => x.m.id === fotoElegida), f = LT.formatos[p.formato], forma = x && (x.m.w / x.m.h) / (f.W / f.H), entera = x && (x.llena == null ? forma < 0.6 || forma > 1.55 : !x.llena), k = l.indexOf(x);
+    $('album-una').hidden = !x;
+    if (x) {
+      const de = q => $('album-una').querySelector(`[data-a=${q}]`);
+      de('antes').disabled = k < 1;
+      de('despues').disabled = k > n - 2;
+      de('antes').hidden = de('despues').hidden = n < 2;
+      de('llena').textContent = entera ? 'Llenar la pantalla' : 'Verla completa';
+      de('llena').hidden = Math.abs(forma - 1) < 0.04;
+    }
+    $('album-cuando').hidden = n < 2 && uno !== 'video';
+    const cuando = $('album-cuando').querySelector('.seg');
+    if (cuando.dataset.de !== (uno || 'varias')) { cuando.dataset.de = uno || 'varias'; cuando.replaceChildren(...(uno ? [['', 'De corrido'], ['musica', 'Con cortes']] : [['', 'Con la canción'], ['linea', 'Cada línea'], ['lento', 'Despacio']]).map(([v, t]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.v = v; b.textContent = t; return b; })); }
+    pulsa(cuando, uno === 'video' ? (p.fotosCon ? 'musica' : '') : p.fotosCon === 'musica' ? '' : p.fotosCon);
+    $('album-como').hidden = n < 2 && !(uno === 'video' && p.fotosCon);
+    pulsa($('album-paso'), p.fotosPaso);
+    $('album-color').hidden = !n && !foto;
+    pulsa($('album-tono'), p.fotosTono);
+    $('album-todas').hidden = n < 2;
+    $('zona-caratula').hidden = !!n || (enClaude && !foto && !videoActual());
+    const q = n > 1 && planFotos(), largo = Math.round(hastaDonde() - p.inicio), pesados = l.filter(x => x.m.suelta).length;
+    $('nota-album').textContent = [q ? (q.salen >= n ? `Salen las ${n} en tu pedazo de ${largo < 100 ? largo + ' segundos' : LT.reloj(largo)}, con ${varias(q.cambios, 'cambio', 'cambios')}.` : `Alcanzan a salir ${q.salen} de ${n}. Para que salgan todas, alarga el pedazo en Grabar${p.fotosCon === 'linea' ? ' o elige «Con la canción»' : ''}.`) : '', pesados ? `${varias(pesados, 'no quedó guardado', 'no quedaron guardados')} en este navegador: si cierras la página, hay que elegirlos otra vez.` : '', n && conYt() ? 'Alrededor de YouTube salen difuminadas; en el video que grabes, completas.' : ''].filter(Boolean).join(' ');
+    $('nota-album').hidden = !$('nota-album').textContent;
+  };
+  $('album-cuando').onclick = ev => { const v = ev.target.dataset.v; if (v == null) return; p.fotosCon = v; pintaFondo(); cambia({ sinMinis: true }); ensayaFotos(); };
+  $('album-una').onclick = ev => {
+    const q = ev.target.dataset.a, k = p.fotos.findIndex(x => idFoto(x) === fotoElegida), l = p.fotos.slice();
+    if (!q || k < 0) return;
+    if (q === 'antes' || q === 'despues') { const j = k + (q === 'antes' ? -1 : 1); if (j < 0 || j >= l.length) return; [l[k], l[j]] = [l[j], l[k]]; }
+    if (q === 'llena') l[k] = idFoto(l[k]) + (ev.target.textContent === 'Llenar la pantalla' ? '~1' : '~0');
+    if (q === 'quita') l.splice(k, 1);
+    p.fotos = l;
+    if (!l.length && !foto && !videoActual()) p.fondo = 'color';
+    pintaFondo();
+    cambia();
+    const e = $('album').querySelector('[aria-pressed=true]');
+    if (e) e.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+  $('revolver').onclick = () => { const l = p.fotos.slice(); for (let k = l.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [l[k], l[j]] = [l[j], l[k]]; } p.fotos = l; pintaFondo(); cambia(); ensayaFotos(); };
+  $('quitar-fotos').onclick = () => { p.fotos = []; if (!foto && !videoActual()) p.fondo = 'color'; pintaFondo(); cambia(); aviso('Quité todas. Con la flecha de «Deshacer» vuelven.', 6000); };
   $('buscar-caratula').onclick = async () => {
     if (!p.titulo || esMuestra) return aviso('Primero escribe el título y el artista en Canción.');
     aviso('Buscando la carátula…', 45000);
@@ -1070,7 +1184,7 @@
   /* Combinaciones listas: estilos, letra, efectos y transiciones que van bien juntos. Lo de la persona queda guardado. */
   const minisCo = {}, CAMPOS_CO = ['estilos', 'letras', 'efectos', 'entran', 'salen', 'mueven'];
   /* Las que guarda la persona llevan además cómo salen, el tamaño y lo demás que escogió. */
-  const CAMPOS_MIA = [...CAMPOS_CO, 'pal', 'color', 'fondo', 'unico', 'juntos', 'cada', 'caso', 'tamano', 'ajusta', 'lugar', 'fuerza', 'modoEfectos', 'segun', 'baila', 'enfoca', 'coro', 'dirige', 'borroso', 'oscuro', ...Object.keys(LT.sinGanchos)];
+  const CAMPOS_MIA = [...CAMPOS_CO, 'pal', 'color', 'fondo', 'unico', 'juntos', 'cada', 'caso', 'tamano', 'ajusta', 'lugar', 'fuerza', 'modoEfectos', 'segun', 'baila', 'enfoca', 'coro', 'dirige', 'borroso', 'oscuro', 'fotosCon', 'fotosPaso', 'fotosTono', ...Object.keys(LT.sinGanchos)];
   let mias = [];
   try { mias = (JSON.parse(localStorage.getItem('letrero:mias')) || []).filter(x => x && x.id && Array.isArray(x.estilos)); } catch { /* sin permiso para leer */ }
   const guardaMias = () => { try { localStorage.setItem('letrero:mias', JSON.stringify(mias)); return true; } catch { return false; } };
@@ -1085,7 +1199,7 @@
       p.estilos = p.estilos.filter(i => LT.estilos[i]);
       if (!p.estilos.length) p.estilos = LT.estilosMezcla.slice();
       p.letras = p.letras.filter(i => LT.letras.some(l => l.id === i));
-      if (p.fondo === 'foto' && !foto && !videoActual()) p.fondo = 'color';
+      if (p.fondo === 'foto' && !imagenDe()) p.fondo = 'color';
       deCombo = '';
     } else {
       Object.assign(p, { unico: false, juntos: true, modoEfectos: 'juntos', caso: '', color: x.color, pal: { ...x.pal } });
@@ -1220,11 +1334,13 @@
     mini++;
     paraMinis = { lineas, q: { ...p, lineas, desfase: 0, inicio: 0, efectos: [], segun: '', entran: [], salen: [], mueven: [], tamano: Math.min(1.3, p.tamano * 1.12), cada: 1 } };
   };
+  /* Cada muestra de estilo lleva una foto distinta de las que puso la persona. */
+  const caraMini = id => { const l = suyas(), x = l.length && l[LT.ordenEstilos.indexOf(id) % l.length].m; return x ? { foto: x.chico, fotoId: 'a' + x.id, video: null } : { foto, fotoId: 'f' + fotoId, video: videoActual() }; };
   const pintaMini = id => {
     if (!paraMinis) preparaMinis();
     const { cv } = minis[id], f = LT.formatos['1:1'], { lineas, q } = paraMinis, z = { ...q, pal: p.pal, estilos: [id] };
     pendientes.delete(id);
-    LT.cuadro(cv.getContext('2d'), cv, { ...f, S: cv.width / f.W, t: lineas.length * 3 - 0.75, p: z, listo: LT.preparar(z, 0, lineas.length * 3 + 1), foto, fotoId: 'f' + fotoId, video: videoActual(), version: 'm' + mini + '|' + (p.pal[id] || 0), total: 60, mini: true });
+    LT.cuadro(cv.getContext('2d'), cv, { ...f, S: cv.width / f.W, t: lineas.length * 3 - 0.75, p: z, listo: LT.preparar(z, 0, lineas.length * 3 + 1), ...caraMini(id), version: 'm' + mini + '|' + (p.pal[id] || 0), total: 60, mini: true });
     // si le falta un tipo de letra, se vuelve a dibujar cuando llegue
     LT.pideFuentes(LT.estilos[id].fuentes || []).then(nueva => { if (nueva) llegoFuente(); });
   };
@@ -1260,7 +1376,7 @@
      Seis ideas completas, según de qué habla la letra y qué tan rápida es. Se ven en movimiento, con la canción, la letra y la imagen de la persona. */
   const usadas = new Map();
   let ideas = [], ideasDe = '', ideasViejas = true, relojIdeas = 0, cualIdea = 0;
-  const imagenDe = () => !!(foto || (videoActual() && !conYt()));
+  const imagenDe = () => !!(suyas().length || foto || (videoActual() && !conYt()));
   /* Qué pedazo se muestra: cómo entra el coro. Si no hay, el comienzo de la letra. */
   const trozoIdea = () => {
     const P = partesDe(), x = P && (P.coros.find(c => c.t0 > 5) || P.coros[0]), l = p.lineas.find(l => l.texto && l.t != null), t = Math.max(0, x ? x.t0 - 2.8 : l ? l.t + p.desfase - 0.4 : 0);
@@ -1271,7 +1387,7 @@
     ideasViejas = false;
     for (const i of ideas) {
       i.a = a; i.dura = dura; i.v = 'i' + (++relojIdeas); i.quieta = false;
-      i.q = { ...p, ...LT.armaIdea(i.x, im, i.x.vuelta), verTitulo: false, firma: '' };
+      i.q = { ...p, ...LT.armaIdea(i.x, im, i.x.vuelta, suyas().length), verTitulo: false, firma: '' };
       i.listo = LT.preparar(i.q, a, total);
       LT.pideFuentes(LT.fuentesDe(i.q)).then(nueva => { if (nueva) llegoFuente(); });
     }
@@ -1282,7 +1398,7 @@
     $('ideas').replaceChildren();
     $('ideas').classList.toggle('ancho', ancho);
     $('ideas').style.setProperty('--forma', `${f.W}/${f.H}`);
-    ideas = LT.propone({ animo: LT.animoDe(p.lineas), bpm: r ? r.bpm : 0, usadas }).map((x, k) => {
+    ideas = LT.propone({ animo: LT.animoDe(p.lineas), bpm: r ? r.bpm : 0, usadas, fotos: suyas().length }).map((x, k) => {
       const i = muestra($('ideas'), x.nombre, 8, () => ponIdea(i)), w = ancho ? 380 : 252;
       i.cv.width = w;
       i.cv.height = Math.round(w * f.H / f.W);
@@ -1293,7 +1409,7 @@
   };
   /* Las ideas son de esta canción: si cambia la letra o la forma del video, se vuelven a hacer. */
   const revisaIdeas = () => {
-    const hay = p.lineas.some(l => l.texto && l.t != null), clave = hay ? [p.titulo, p.lineas.length, p.lineas[0].texto, p.formato, LT.animoDe(p.lineas)].join('|') : '';
+    const hay = p.lineas.some(l => l.texto && l.t != null), clave = hay ? [p.titulo, p.lineas.length, p.lineas[0].texto, p.formato, LT.animoDe(p.lineas), Math.min(2, suyas().length)].join('|') : '';
     $('zona-ideas').hidden = !hay;
     document.querySelectorAll('.saltos button').forEach(b => { if (b.textContent === 'Ideas') b.hidden = !hay; });
     document.querySelectorAll('.a-ideas').forEach(b => { b.hidden = !hay || esMuestra; });
@@ -1306,9 +1422,10 @@
   const marcaIdeas = () => ideas.forEach(i => i.b.setAttribute('aria-pressed', i.x.estilos.join() === p.estilos.join() && i.q.efectos.join() === p.efectos.join() && i.q.lugar === p.lugar && i.q.fondo === p.fondo));
   const ponIdea = i => {
     recuerdaLoMio();
-    const frases = { gEntrada: p.gEntrada, gCierre: p.gCierre }, b = i.b, antes = b.getBoundingClientRect().top;
-    Object.assign(p, LT.armaIdea(i.x, imagenDe(), i.x.vuelta), frases);
+    const frases = { gEntrada: p.gEntrada, gCierre: p.gCierre }, antesConteo = p.gConteo, b = i.b, antes = b.getBoundingClientRect().top;
+    Object.assign(p, LT.armaIdea(i.x, imagenDe(), i.x.vuelta, suyas().length), frases);
     deCombo = '';
+    if (p.gConteo && p.gConteo !== antesConteo) acomodaConteo();
     refresca();
     marcaIdeas();
     $('p-estilos').scrollTop += b.getBoundingClientRect().top - antes;
@@ -1371,12 +1488,7 @@
     LT.letras.filter(l => l.grupo === grupo).forEach(ponChip);
   }
   /* Las fuentes que trae la persona quedan guardadas solo en este navegador. */
-  const baul = hacer => new Promise((si, no) => {
-    const r = indexedDB.open('letrero', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('fuentes', { keyPath: 'id' });
-    r.onerror = r.onblocked = () => no(r.error);
-    r.onsuccess = () => { const db = r.result, q = hacer(db.transaction('fuentes', 'readwrite').objectStore('fuentes')); q.onsuccess = () => { si(q.result); db.close(); }; q.onerror = () => { no(q.error); db.close(); }; };
-  });
+  const baul = hacer => LT.baul('fuentes', hacer);
   $('f-fuente').onchange = async ev => {
     const l = [...ev.target.files], bien = [];
     ev.target.value = '';
@@ -1491,10 +1603,16 @@
   const analiza = async (m, blob) => {
     m.archivo = blob;
     // abrir el sonido completo gasta memoria: en el celular, solo canciones de tamaño normal
-    if (blob.size > (matchMedia('(pointer:coarse)').matches ? 40e6 : 260e6) || m.total > 900) { m.sordo = true; pintaOido(); return pintaRitmo(); }
+    const chico = blob.size < (conDedo ? 40e6 : 260e6) ? blob : ((await LT.soloSonido(blob).catch(() => null)) || {}).blob;
+    if (!chico || chico.size > 60e6 || m.total > 900) { m.sordo = true; pintaOido(); return pintaRitmo(); }
     m.buscando = true;
     pintaRitmo();
-    try { m.ritmo = await LT.analizaRitmo(await abierto(m), () => musica === m); } catch { m.ritmo = null; }
+    try {
+      const s = await abierto(m);
+      // hay archivos que no dicen cuánto duran, o lo dicen mal: ya abierto se sabe de verdad
+      if (Math.abs((m.total || 0) - s.duration) > 0.4) { m.midio = true; m.total = s.duration; if (musica === m) { resumen(); m.aviso(); } }
+      m.ritmo = await LT.analizaRitmo(s, () => musica === m);
+    } catch { m.ritmo = null; }
     m.buscando = false;
     if (musica !== m) return;
     sucio = true;
@@ -1551,6 +1669,73 @@
   for (const [id, x] of Object.entries(LT.formasGancho)) minisFo[id] = muestra($('tira-forma'), x.nombre, 232, () => { p.gForma = id; if (!p.gEntrada.trim() && !p.gCierre.trim()) p.gEntrada = LT.ideasGancho(p).entrada[0]; pintaGanchos(); cambia({ sinMinis: true }); veEntrada(); });
   const pintaFormas = () => { const t = corta(p.gEntrada.trim() || LT.ideasGancho(p).entrada[0]); for (const id in minisFo) LT.muestraFrase(minisFo[id].cv, id, t); };
   const pintaIdeas = (caja, lista, campo, ver) => caja.replaceChildren(...lista.map(x => { const b = document.createElement('button'); b.type = 'button'; b.textContent = x; b.setAttribute('aria-pressed', p[campo] === x); b.onclick = () => { p[campo] = p[campo] === x ? '' : x; pintaGanchos(); cambia({ sinMinis: true }); if (p[campo]) ver(); }; return b; }));
+  /* ---------- La cuenta regresiva ---------- */
+  const ceroDe = () => { const { g } = planAhora(); return g && g.conteo; };
+  const veConteo = () => { const q = ceroDe(); if (q) ensayaDesde(Math.max(p.inicio, q.cero - q.paso * 3.1), q.paso * 3.1 + 4); };
+  /* Corre el comienzo para que alcancen a salir todos los números antes del cero. */
+  const acomodaConteo = () => {
+    const q = ceroDe(), largo = LT.pasoConteo(p.baila ? ritmo() : null) * p.gConteo + 0.5, hay = preparado(0).hallados, total = totalCancion();
+    if (!p.gConteo || (q && q.ts.length >= p.gConteo)) return false;
+    const cero = p.gConteoEn >= 0 ? p.gConteoEn : (hay.find(x => x.t0 >= largo) || hay[hay.length - 1] || {}).t0;
+    if (cero == null) return false;                      // sin coro: el cero cae después de contar, desde donde empieza
+    const t = Math.max(0, cero - largo);
+    if (p.dura && t + p.dura < Math.min(total, cero + 6)) p.dura = Math.min(60, Math.ceil(Math.min(total, cero + 8) - t));
+    if (Math.abs(t - p.inicio) < 0.05) return false;
+    ponInicio(t);
+    return true;
+  };
+  const pintaConteo = (id, pon) => {
+    const q = p.gConteo && musica ? ceroDe() : null, deAno = LT.finDeAno();
+    pulsa($('g-conteo'), p.gConteo);
+    $('mas-conteo').hidden = !p.gConteo;
+    pon($('g-conteo-fin'), p.gConteoFin);
+    $('g-conteo-fin').placeholder = id.conteo[0];
+    $('rotulo-conteo').textContent = deAno ? 'Cuenta regresiva de Año Nuevo' : 'Cuenta regresiva';
+    $('nota-conteo').textContent = !p.gConteo ? 'Números enormes detrás de la letra, al paso de la canción. El cero cae justo en el coro.' : !q ? 'En este pedazo no cabe la cuenta. Alárgalo en Grabar.' : `Llega a cero en ${LT.reloj(q.cero)}.` + (q.ts.length < p.gConteo ? ` Alcanza a contar desde ${q.ts[0].n}, porque ese momento llega pronto.` : '');
+    $('zona-hora').hidden = !(musica instanceof LT.Archivo);
+    $('nota-hora').textContent = 'Tu canción empieza sola, a tiempo para que el cero caiga a esa hora. Deja esta página abierta y con volumen.' + (enClaude ? ' Dentro de Claude la pantalla se puede apagar sola: para usarla en vivo es mejor la página completa.' : '');
+  };
+  if (LT.finDeAno()) $('p-ganchos').insertBefore($('zona-conteo'), $('p-ganchos').children[1]);
+  const cambiaConteo = () => { const corrio = acomodaConteo(); pintaGanchos(); cambia({ sinMinis: true }); resumen(); if (corrio) aviso(`Moví el comienzo a ${escribeMinuto(p.inicio)} para que alcance la cuenta.`, 5000); veConteo(); };
+  $('g-conteo').onclick = ev => { const v = ev.target.dataset.v; if (v == null) return; p.gConteo = +v; if (p.gConteo && !p.gConteoFin.trim()) p.gConteoFin = LT.ideasGancho(p).conteo[0]; p.gConteo ? cambiaConteo() : (pintaGanchos(), cambia({ sinMinis: true })); };
+  $('g-conteo-aqui').onclick = () => { if (musica.tiempo < 1.5) return aviso('Primero mueve la línea de tiempo al momento donde quieres que llegue a cero.', 6000); p.gConteoEn = Math.round(musica.tiempo * 100) / 100; cambiaConteo(); };
+  $('g-conteo-coro').onclick = () => { if (!preparado(0).hallados.length) return aviso('En esta letra no encontré un coro que se repita. Mueve la línea de tiempo y usa «Que llegue a cero aquí».', 7000); p.gConteoEn = -1; cambiaConteo(); };
+  /* En vivo: la canción empieza sola para que el cero caiga a la hora que se elija, por ejemplo a las doce de la noche. */
+  let espera = null;
+  const dejaEspera = () => { if (!espera) return; clearInterval(espera.reloj); espera = null; $('espera').hidden = true; botonPlay(); };
+  $('espera-no').onclick = () => { dejaEspera(); musica.pausar(); enGrande(false); };
+  $('esperar-hora').onclick = async () => {
+    const q = ceroDe(), m = musica, [h, min] = ($('g-hora').value || '00:00').split(':').map(Number), meta = new Date(), hora = d => d.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+    if (!q || !(m instanceof LT.Archivo)) return;
+    meta.setHours(h, min, 0, 0);
+    if (meta - Date.now() < 1500) meta.setDate(meta.getDate() + 1);
+    // el celular solo deja sonar después de un toque: se usa este para dejar la canción lista
+    m.a.muted = true;
+    try { await m.reproducir(); } catch { /* se intenta otra vez a la hora */ }
+    m.pausar();
+    m.a.muted = false;
+    const sale = meta.getTime() - q.cero * 1000;
+    m.ir(Math.max(0, q.cero - (meta - Date.now()) / 1000));
+    enGrande(true);
+    espera = { reloj: 0, meta };
+    $('espera').hidden = false;
+    $('espera-m').textContent = `El cero cae a las ${hora(meta).replace(':00', '')}`.replace(/\.?$/, '. ') + 'Deja la pantalla prendida.';
+    despierta(true);
+    const mira = async () => {
+      const falta = (sale - Date.now()) / 1000;
+      if (musica !== m || grabando) return dejaEspera();
+      if (falta > 0) { const s = Math.ceil(falta), hh = Math.floor(s / 3600); $('espera-n').textContent = (hh ? hh + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0'); return; }
+      dejaEspera();
+      const va = () => q.cero - (meta - Date.now()) / 1000;
+      m.ir(Math.max(0, va() + 0.05));
+      try { await m.reproducir(); } catch { return aviso('Toca reproducir: el navegador no dejó empezar sola la canción.', 9000); }
+      botonPlay();
+      // un segundo después se revisa si va a tiempo y, si no, se corrige una sola vez
+      setTimeout(() => { const d = m.tiempo - va(); if (m.sonando && Math.abs(d) > 0.07) m.ir(va() + 0.06); }, 1200);
+    };
+    espera.reloj = setInterval(mira, 100);
+    mira();
+  };
   const pintaGanchos = () => {
     const id = LT.ideasGancho(p), pon = (i, v) => { if (document.activeElement !== i || i.value.trim() !== v) i.value = v; };
     pon($('g-entrada'), p.gEntrada);
@@ -1562,6 +1747,7 @@
     $('g-golpe').checked = p.gGolpe;
     $('g-repite').checked = p.gRepite;
     pulsa($('g-tiempo'), p.gTiempo);
+    pintaConteo(id, pon);
     pulsa($('g-barra'), p.gBarra);
     for (const x in minisFo) minisFo[x].b.setAttribute('aria-pressed', x === p.gForma && !!(p.gEntrada.trim() || p.gCierre.trim()));
     $('nota-forma').hidden = p.gForma !== 'portada' || !p.gEntrada.trim();
@@ -1570,6 +1756,7 @@
     if (panel !== 'ganchos' || !musica) return;
     pintaIdeas($('ideas-entrada'), id.entrada, 'gEntrada', veEntrada);
     pintaIdeas($('ideas-cierre'), id.cierre, 'gCierre', veCierre);
+    pintaIdeas($('ideas-conteo'), id.conteo, 'gConteoFin', veConteo);
     pintaFormas();
     LT.pideFuentes(Object.values(LT.formasGancho).flatMap(x => x.fuentes)).then(nueva => { if (nueva) pintaFormas(); });
     const { l } = planAhora(), fin = hastaDonde(), todos = preparado(0).hallados, van = l.hallados.filter(x => x.t0 > p.inicio - 0.3 && x.t0 < fin - 1);
@@ -1587,8 +1774,8 @@
   };
   $('g-ninguno').onclick = () => { Object.assign(p, LT.sinGanchos, { gForma: p.gForma, gTiempo: p.gTiempo }); pintaGanchos(); cambia({ sinMinis: true }); resumen(); };
   /* Mientras se escribe, la pantalla se queda en el momento de esa frase. */
-  for (const [id, campo, ver] of [['g-entrada', 'gEntrada', veEntrada], ['g-cierre', 'gCierre', veCierre]]) {
-    const i = $(id), mira = () => { if (musica.sonando) return; const { g } = planAhora(); if (campo === 'gEntrada') saltar(p.inicio); else if (g && g.cierre) saltar(g.cierre.t0 + 0.05); };
+  for (const [id, campo, ver] of [['g-entrada', 'gEntrada', veEntrada], ['g-cierre', 'gCierre', veCierre], ['g-conteo-fin', 'gConteoFin', () => veConteo()]]) {
+    const i = $(id), mira = () => { if (musica.sonando) return; const { g } = planAhora(); if (campo === 'gEntrada') saltar(p.inicio); else if (campo === 'gConteoFin') { if (g && g.conteo) saltar(g.conteo.cero + 0.4); } else if (g && g.cierre) saltar(g.cierre.t0 + 0.05); };
     i.addEventListener('input', () => { p[campo] = i.value.replace(/\s+/g, ' ').replace(/^ /, ''); mira(); pintaGanchos(); cambia({ sinMinis: true, corrido: campo }); });
     i.addEventListener('focus', () => { if (p[campo].trim()) mira(); });
     i.addEventListener('change', () => { p[campo] = i.value = i.value.trim(); if (p[campo]) ver(); });
@@ -1629,7 +1816,7 @@
     sonando: () => musica.sonando && performance.now() - pausaPedida > 1500,
     pausa: () => { pausaPedida = performance.now(); musica.pausar(); botonPlay(); sucio = true; },
     toca: () => { if (!grabando) tocar(); },
-    libre: () => p.lugar !== 'centro',
+    libre: () => p.lugar !== 'centro' && p.lugar !== 'abajo',
     suelta: () => { p.lugar = 'libre'; version++; preparados = {}; pinta(musica.tiempo); pintaEstilos(); aviso('Pasé la letra a «En cualquier lugar» para que la puedas mover.', 5000); },
     listo: () => { cambia({ sinMinis: true }); pintaTarjeta(); },
     dibuja: () => { sucio = true; },
@@ -1670,7 +1857,12 @@
   /* ---------- Grabar ---------- */
   /* Cuadro por cuadro si se puede: con un video detrás no, porque ese hay que verlo correr. */
   const medidaVideo = () => { const f = LT.formatos[p.formato]; return [Math.round(f.W * p.calidad / 1080), Math.round(f.H * p.calidad / 1080)]; };
-  const sirvePelicula = async () => !peliculaFalla && !(p.fondo === 'foto' && videoActual()) && !(musica instanceof LT.Archivo && (!musica.archivo || musica.total > (conDedo ? 330 : 660))) && await LT.puedePelicula(...medidaVideo(), musica instanceof LT.Archivo);
+  const sirvePelicula = async () => {
+    if (peliculaFalla || (musica instanceof LT.Archivo && (!musica.archivo || musica.total > (conDedo ? 330 : 660)))) return false;
+    // los videos que van detrás tienen que poderse leer cuadro por cuadro
+    if (p.fondo === 'foto' && !(suyas().length ? await LT.album.sirveCinta(p) : !videoActual() || (musica.archivo && await LT.leeCinta(musica.archivo)))) return false;
+    return LT.puedePelicula(...medidaVideo(), musica instanceof LT.Archivo);
+  };
   const notaSonido = async () => {
     notaVieja();
     const m = musica;
@@ -1689,6 +1881,8 @@
   };
   const resumen = () => {
     pulsa($('formato'), p.formato);
+    $('zona-red').hidden = p.formato !== '9:16';
+    $('red').checked = !!p.red;
     pulsa($('dura'), p.dura);
     pulsa($('calidad'), p.calidad);
     const largo = Math.round(hastaDonde() - p.inicio);
@@ -1697,6 +1891,7 @@
   };
   $('formato').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; p.formato = b.dataset.v; resumen(); cambia({ sinMinis: true }); ajustar(); };
   $('dura').onclick = ev => { if (ev.target.dataset.v == null) return; p.dura = +ev.target.dataset.v; resumen(); guarda(); };
+  $('red').onchange = ev => { p.red = ev.target.checked; resumen(); cambia({ sinMinis: true }); ajustar(); };
   $('calidad').onclick = ev => { if (!ev.target.dataset.v) return; p.calidad = +ev.target.dataset.v; resumen(); guarda(); };
   /* Antes de entregarlo se abre: si este navegador no lo puede leer, se graba de la otra forma. */
   const seAbre = (blob, dura) => new Promise(listo => {
@@ -1726,13 +1921,26 @@
     dice(0);
     ajustar();
     despierta(true);
+    musica.pausar();
     try {
+      // lo que va detrás: las fotos se esperan en grande y los videos se leen cuadro por cuadro
+      const q = p.fondo === 'foto' && suyas().length ? planFotos() : null;
+      if (q && q.tomas.some(x => x.m.tipo === 'video')) yo.cintas = new LT.album.Cintas();
+      if (p.fondo === 'foto' && !q && videoActual()) yo.cinta = new LT.Cinta(musica.archivo, await LT.leeCinta(musica.archivo));
+      const uno = async t => {
+        if (oido) oido.mide(t);
+        if (yo.cintas) await yo.cintas.pon(q, t);
+        if (yo.cinta) await yo.cinta.cuadro(t);
+        LT.album.faltan.clear();
+        pinta(t);
+        for (let k = 0; k < 3 && LT.album.faltan.size; k++) { await LT.album.espera(); LT.cuadroNuevo(); pinta(t); }
+      };
       if (oido) for (let k = 8; k > 0; k--) { oido.mide(desde - k / 30); mide.nivel(); }
-      const r = await LT.hazPelicula({ lienzo, desde, hasta, fps: 30, sonido, seguido: p.gRepite, avance: dice, sigue: () => grabando === yo && !yo.alto, pinta: t => { if (oido) oido.mide(t); pinta(t); } });
+      const r = await LT.hazPelicula({ lienzo, desde, hasta, fps: 30, sonido, seguido: p.gRepite, avance: dice, sigue: () => grabando === yo && !yo.alto, pinta: uno });
       if (r && !await seAbre(r.video, hasta - desde)) throw new Error('no se abre');
       if (r) muestraVideo(r); else { cierraGrabacion(); aviso('Paré el video.'); }
       return true;
-    } catch { peliculaFalla = true; cierraGrabacion(); return false; }
+    } catch (e) { LT.fallaPelicula = String(e && e.message || e); peliculaFalla = true; cierraGrabacion(); return false; } finally { if (yo.cintas) yo.cintas.cierra(); if (yo.cinta) yo.cinta.cierra(); }
   };
   const grabar = async () => {
     if (grabando) return;
@@ -1797,7 +2005,10 @@
   $('portada').onclick = async () => {
     if (grabando || cuenta) return;
     const f = LT.formatos[p.formato], cv = LT.lienzo(1080 * f.W / Math.min(f.W, f.H), 1080 * f.H / Math.min(f.W, f.H)), g = cv.getContext('2d');
-    LT.cuadro(g, cv, { ...LT.ultimoCuadro, ...f, S: cv.width / f.W, hueco: null, junta: false, video: conYt() ? null : videoActual(), rastro: false, quieta: null, guardaPrimero: false });
+    const dibuja = () => LT.cuadro(g, cv, { ...LT.ultimoCuadro, ...f, S: cv.width / f.W, hueco: null, junta: false, video: conYt() ? null : videoActual(), rastro: false, quieta: null, guardaPrimero: false, fina: true });
+    LT.album.faltan.clear();
+    dibuja();
+    if (await LT.album.espera()) dibuja();
     const b = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.93));
     cv.width = cv.height = 1;
     if (!b) return aviso('Este navegador no pudo hacer la imagen.');
@@ -1821,6 +2032,7 @@
     for (const k in n) if (k !== 'lineas' && JSON.stringify(p[k]) !== JSON.stringify(n[k])) suyo[k] = p[k];
     suyo.letras = p.letras.filter(id => !/^mia/.test(id));       // las fuentes propias están solo en este navegador
     if (suyo.fondo === 'foto') delete suyo.fondo;
+    delete suyo.fotos;                                          // las fotos están solo en este navegador
     const d = new TextEncoder().encode(JSON.stringify({ v: 4, p: suyo, fuente, yt: $('yt-link').value, sp: $('sp-link').value, spDura: $('sp-dura').value, total: Math.round(totalCancion() * 10) / 10, nombreAudio, muestra: esMuestra ? 1 : 0 }));
     return PAGINA + (typeof CompressionStream !== 'undefined' ? '#d=' + enLink(await pasa(d, new CompressionStream('deflate-raw'))) : '#j=' + enLink(d));
   };
@@ -1842,10 +2054,13 @@
       if (Array.isArray(l.mano)) x.mano = l.mano.slice(0, 6).map(v => (v ? Object.fromEntries([['x', 0, 1], ['y', 0, 1], ['z', 0.3, 4], ['g', -4, 4]].map(([k, a, z]) => [k, num(v[k], a, z)]).filter(y => y[1] !== undefined)) : null));
       return x;
     });
+    r.fotos = [];
+    r.gConteo = [3, 5, 10].includes(q.gConteo) ? q.gConteo : 0;
+    r.gConteoEn = num(q.gConteoEn, -1, 36000) ?? -1;
     r.verTitulo = r.verTitulo !== false;
     if (!LT.formasGancho[r.gForma]) delete r.gForma;
     if (!['', 'linea', 'partes', 'borde'].includes(r.gBarra)) delete r.gBarra;
-    for (const k of ['gEntrada', 'gCierre']) if (k in r) r[k] = r[k].slice(0, 60);
+    for (const k of ['gEntrada', 'gCierre', 'gConteoFin']) if (k in r) r[k] = r[k].slice(0, 60);
     for (const [k, a, z] of [['tamano', 0.7, 1.3], ['fuerza', 0.4, 1.6], ['cada', 1, 8], ['baila', 0, 2], ['color', 0, LT.colores.length - 1], ['borroso', 0, 1], ['oscuro', 0, 1], ['gTiempo', 2, 4]]) if (k in r) r[k] = Number.isInteger(n[k]) && k !== 'tamano' && k !== 'fuerza' && k !== 'borroso' && k !== 'oscuro' ? Math.round(lim(r[k], a, z)) : lim(r[k], a, z);
     if (r.calidad !== 1080) r.calidad = 720;
     return { v: 4, p: r, fuente: ['archivo', 'youtube', 'spotify'].includes(e.fuente) ? e.fuente : 'archivo', yt: texto(e.yt, 200), sp: texto(e.sp, 300), spDura: texto(e.spDura, 8), total: num(e.total, 1, 36000) || 210, nombreAudio: texto(e.nombreAudio, 160), esMuestra: !!e.muestra };
@@ -1876,9 +2091,13 @@
   /* ---------- Secciones ---------- */
   const tiras = [...document.querySelectorAll('[role=tab]')];
   const irA = v => {
+    if (listo && panel !== v && $('aviso').textContent.startsWith('Nuevo:')) $('aviso').hidden = true;
     panel = v;
+    pintaRed();
+    if (v === 'fondo') pintaFondo();
     tiras.forEach(b => { const s = b.id === 't-' + v; b.setAttribute('aria-selected', s); b.tabIndex = s ? 0 : -1; $('p-' + b.id.slice(2)).hidden = !s; });
     if (v === 'estilos') { minisPendientes = true; ponColores(); revisaIdeas(); }
+    if (tira.baja) ponAlto(null, true);
     if (v === 'fondo') pintaCoro();
     if (v === 'cancion' || v === 'letra') pintaLlevar();
     if (v === 'efectos') pintaRitmo();
@@ -1958,9 +2177,10 @@
   const ciclo = ya => {
     requestAnimationFrame(ciclo);
     if (!musica || (grabando && grabando.pelicula)) return;
+    LT.cuadroNuevo();
     const m = grabando ? grabando.m : musica, t = m.tiempo;
-    // el video de fondo corre y para con la canción
-    if (videoFondo && videoFondo.el.paused === m.sonando) { if (m.sonando) videoFondo.el.play().catch(() => {}); else videoFondo.el.pause(); }
+    LT.album.faltan.clear();
+    LT.album.descansa();
     if (grabando) {
       pinta(Math.min(t, grabando.hasta));
       const txt = `${LT.reloj(t - grabando.desde)} de ${LT.reloj(grabando.hasta - grabando.desde)}`;
@@ -2059,7 +2279,9 @@
       $('sp-link').oninput();
       $('sp-dura').value = e.spDura || '3:30';
       if (p.fondo === 'foto') try { const s = localStorage.getItem('letrero:foto'); if (s) await ponFoto(await (await fetch(s)).blob()); } catch { p.fondo = 'estilo'; }
-      if (p.fondo === 'foto' && !foto) p.fondo = 'estilo';
+      p.fotos = (Array.isArray(p.fotos) ? p.fotos : []).filter(x => typeof x === 'string' && /^\w+(~[01])?$/.test(x)).slice(0, LT.album.tope);
+      if (p.fotos.length) LT.album.abre(p).then(() => { p.fotos = p.fotos.filter(x => LT.album.banco.has(x.split('~')[0])); }, () => { /* no se pudo leer ahora: la lista se conserva para la próxima */ }).then(() => { if (p.fondo === 'foto' && !p.fotos.length && !foto && !videoActual()) p.fondo = 'estilo'; pintaFondo(); cambia(); olvidaPasos(); });
+      if (p.fondo === 'foto' && !foto && !p.fotos.length) p.fondo = 'estilo';
     }
     if (e && e.p && !e.esMuestra) {
       esMuestra = false;
@@ -2068,6 +2290,16 @@
       $('nombre-audio').textContent = nombreAudio ? `Vuelve a elegir «${nombreAudio}» para oírla. Tu letra y tus estilos siguen aquí.` : 'Falta elegir el archivo de tu canción.';
       await ponMusica(new LT.Reloj(e.total || 210), lim(e.pos || p.inicio, 0, e.total || 210));
       ponFuente(f);
+      // la canción quedó guardada en este navegador: sigue ahí, sin volver a elegirla
+      if (f === 'archivo' && nombreAudio) LT.sacalo('cancion', 'actual').then(async x => {
+        if (!x || x.nombre !== nombreAudio || !(musica instanceof LT.Reloj) || fuente !== 'archivo') return;
+        const m = new LT.Archivo(URL.createObjectURL(x.blob), /^video\//.test(x.blob.type) || /\.(mp4|mov|m4v|webm|mkv)$/i.test(x.nombre)), pos = musica.tiempo;
+        try { await m.lista; } catch { return m.cerrar(); }
+        if (musica instanceof LT.Archivo || musica.sonando || !await ponMusica(m, pos)) return;
+        analiza(m, x.blob);
+        $('nombre-audio').textContent = x.nombre + ', ' + LT.reloj(m.total);
+        if (m.video && !suyas().length && !p.fotos.length) { p.fondo = 'foto'; pintaFondo(); cambia(); olvidaPasos(); }
+      }).catch(() => {});
     } else await ponMuestra(!e || !e.p || !p.lineas.length);
     $('titulo').value = p.titulo;
     $('artista').value = p.artista;
@@ -2092,7 +2324,7 @@
     olvidaPasos();
     if (deAntes) { atras.push(JSON.stringify(deAntes)); pintaPasos(); }
     if (llego) { guarda(); setTimeout(() => aviso('Listo: aquí está lo que traías.' + (fuente === 'archivo' && !esMuestra ? ' Elige el archivo de tu canción en Canción.' : '') + (deAntes ? ' Con «Deshacer» vuelves a lo que tenías aquí.' : ''), 9000), 900); }
-    try { if (!llego && !roto && !localStorage.getItem('letrero:mano')) { localStorage.setItem('letrero:mano', '1'); setTimeout(() => { if ($('aviso').hidden && LT.enPantalla && LT.enPantalla.length && !musica.sonando) aviso('Nuevo: toca una tarjeta para moverla, agrandarla o cambiarle el diseño.', 9000); }, 1600); } } catch { /* sin permiso para guardar */ }
+    try { if (!llego && !roto && !localStorage.getItem('letrero:mano')) { localStorage.setItem('letrero:mano', '1'); setTimeout(() => { if ($('aviso').hidden && panel === 'estilos' && LT.enPantalla && LT.enPantalla.length && !musica.sonando) aviso('Nuevo: toca una tarjeta para moverla, agrandarla o cambiarle el diseño.', 9000); }, 1600); } } catch { /* sin permiso para guardar */ }
     const ro = new ResizeObserver(() => { ajustar(); ponColores(); });
     ro.observe($('escena'));
     if (!esMuestra && fuente === 'youtube' && location.protocol !== 'file:' && LT.idYouTube($('yt-link').value)) cargaYt(e.pos || p.inicio);

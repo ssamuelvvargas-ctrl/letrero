@@ -164,7 +164,7 @@
   ef.fuegos = {
     nombre: 'Fuegos artificiales', clase: 'encima',
     dibuja(c, e, z) {
-      const { W, H, t } = e, cada = 0.62 / z, vida = 1.6;
+      const { W, H, t } = e, cada = 0.62 / z, vida = 1.6, A = e.alfa == null ? 1 : e.alfa;
       c.save();
       c.lineCap = 'round';
       for (let k = Math.max(0, Math.floor((t - vida) / cada)); k <= Math.floor(t / cada); k++) {
@@ -174,12 +174,12 @@
           const q = sale(s / 0.38), yy = H + (y - H) * q;
           c.strokeStyle = color;
           c.lineWidth = 0.5 * U;
-          c.globalAlpha = 0.9;
+          c.globalAlpha = 0.9 * A;
           c.beginPath(); c.moveTo(x, Math.min(H, yy + 14 * U * (1 - q) + 3 * U)); c.lineTo(x, yy); c.stroke();
           continue;
         }
         const b = s - 0.38, m = 42, R = (30 + azar(k, 54) * 22) * U, f = 1 - Math.exp(-b * 3.4), f2 = 1 - Math.exp(-Math.max(0, b - 0.15) * 3.4);
-        c.globalAlpha = lim((1.2 - b) / 0.8);
+        c.globalAlpha = lim((1.2 - b) / 0.8) * A;
         for (const [grosor, tono, cola] of [[1.15, color, f2], [0.42, '#fff', (f + f2) / 2]]) {
           c.lineWidth = grosor * U;
           c.strokeStyle = tono;

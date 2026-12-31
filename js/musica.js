@@ -51,7 +51,7 @@
         a.addEventListener('error', () => mal(new Error(video ? 'Este video no se pudo abrir aquí. Prueba con un MP4.' : 'Este archivo no se pudo abrir. Prueba con un MP3, M4A o WAV.')), { once: true });
       });
       this.lista.catch(() => {});
-      a.addEventListener('durationchange', () => { if (isFinite(a.duration)) { this.total = a.duration; this.aviso(); } });
+      a.addEventListener('durationchange', () => { if (!this.midio && isFinite(a.duration)) { this.total = a.duration; this.aviso(); } });
       for (const ev of ['play', 'pause', 'ended', 'seeked', 'loadeddata']) a.addEventListener(ev, () => this.aviso(ev));
       a.load();
     }
@@ -79,9 +79,7 @@
     async reproducir() {
       this.conecta();
       const r = this.ctx && this.ctx.state !== 'running' ? this.ctx.resume().catch(() => {}) : null;
-      const p = this.a.play();
-      await r;
-      await p;
+      await Promise.all([this.a.play(), r]);
     }
     pausar() { this.a.pause(); }
     ir(t) { this.a.currentTime = lim(t, 0, Math.max(0, (this.total || 1e9) - 0.05)); }

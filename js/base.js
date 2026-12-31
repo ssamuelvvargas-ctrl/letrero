@@ -459,7 +459,7 @@ const Letrero = window.Letrero = {};
   /* Dónde queda el centro de una línea que mide w por h: al centro, o en cualquier
      lugar del cuadro. El reparto evita que dos líneas seguidas caigan en la misma zona. */
   LT.sitio = (e, n, w, h, margen = 3 * U, alto = e.H) => {
-    if (!e.libre) return { x: e.W / 2, y: alto / 2 };
+    if (!e.libre) return { x: e.W / 2, y: e.p && e.p.lugar === 'abajo' ? Math.max(alto / 2, Math.min(alto * 0.78, alto - h / 2 - 7 * U)) : alto / 2 };
     const k = n + 3, fx = (0.5 + k * 0.7548776662) % 1, fy = (0.5 + k * 0.569840291) % 1, lx = e.W - w - 2 * margen, ly = alto - h - 2 * margen;
     return { x: lx > 0 ? margen + w / 2 + fx * lx : e.W / 2, y: ly > 0 ? margen + h / 2 + fy * ly : alto / 2 };
   };

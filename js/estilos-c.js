@@ -159,7 +159,7 @@
       c.scale(mezcla(1.5, 1, k), mezcla(1.5, 1, k));
       c.globalAlpha *= lim(o.s / 0.09);
       pon(c, v.p, 0, 0);
-      if (e.imagen) recuadro(c, e.imagen, x, y, a, b, l);
+      if (e.imagen) recuadro(c, e.imagen, x, y, a, b, l, e.album ? 0.05 : 0.8);
       // la foto se va revelando
       const m = 1 - suave((o.s - 0.15) / 1.3);
       if (m > 0.01) { c.globalAlpha *= m; c.fillStyle = '#2A211C'; c.fillRect(x, y, a, b); }
