@@ -234,8 +234,9 @@
   LT.pintaConteo = (c, e, g, t, fijo) => {
     const q = g.conteo;
     if (!q || t < q.ts[0].t - 0.02) return;
-    const { W, H } = e, R = Math.min(W, H) * 0.4, cx = W / 2, cy = e.hueco ? H / 2 : H * 0.49;
-    if (e.hueco) return;
+    // con el video de YouTube en medio, el número va en la franja libre más amplia
+    const { W, H } = e, v = e.hueco ? sitio(e, 'anio') : null, R = v ? Math.min(v.h * 0.4, v.w * 0.3) : Math.min(W, H) * 0.4, cx = v ? v.x : W / 2, cy = v ? v.y : H * 0.49;
+    if (e.hueco && !v) return;
     if (t >= q.cero) {
       // el cero: fuegos por todo el cielo
       const s = t - q.cero;
@@ -246,12 +247,12 @@
     c.save();
     c.translate(cx, cy);
     // el aro se va vaciando con cada número
-    c.globalAlpha = 0.28; c.strokeStyle = '#fff'; c.lineWidth = 1.5 * U; c.beginPath(); c.arc(0, 0, R * 1.14, 0, TAU); c.stroke();
-    c.globalAlpha = 0.9; c.strokeStyle = u.n <= 3 ? FUCSIA : AMARILLO; c.lineWidth = 2.6 * U; c.lineCap = 'round'; c.beginPath(); c.arc(0, 0, R * 1.14, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - k)); c.stroke();
-    if (s < 0.5) { c.globalAlpha = 0.6 * (1 - s / 0.5); c.strokeStyle = '#fff'; c.lineWidth = 3 * U * (1 - s / 0.5); c.beginPath(); c.arc(0, 0, R * (1.14 + 0.5 * sale(s / 0.5)), 0, TAU); c.stroke(); }
-    const txt = String(u.n), p = pieza('gConteo|' + txt, e.S, R * (txt.length > 1 ? 2.5 : 1.7), R * 1.9, (z0, w, h) => {
+    c.globalAlpha = 0.28; c.strokeStyle = '#fff'; c.lineWidth = 0.037 * R; c.beginPath(); c.arc(0, 0, R * 1.14, 0, TAU); c.stroke();
+    c.globalAlpha = 0.9; c.strokeStyle = u.n <= 3 ? FUCSIA : AMARILLO; c.lineWidth = 0.065 * R; c.lineCap = 'round'; c.beginPath(); c.arc(0, 0, R * 1.14, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - k)); c.stroke();
+    if (s < 0.5) { c.globalAlpha = 0.6 * (1 - s / 0.5); c.strokeStyle = '#fff'; c.lineWidth = 0.075 * R * (1 - s / 0.5); c.beginPath(); c.arc(0, 0, R * (1.14 + 0.5 * sale(s / 0.5)), 0, TAU); c.stroke(); }
+    const txt = String(u.n), p = pieza('gConteo|' + txt + '|' + Math.round(R), e.S, R * (txt.length > 1 ? 2.5 : 1.7), R * 1.9, (z0, w, h) => {
       z0.font = tipo(R * 1.62, 'titan'); z0.textAlign = 'center'; z0.textBaseline = 'middle'; z0.lineJoin = 'round';
-      z0.strokeStyle = 'rgba(0,0,0,.55)'; z0.lineWidth = 5 * U; z0.strokeText(txt, w / 2, h * 0.53);
+      z0.strokeStyle = 'rgba(0,0,0,.55)'; z0.lineWidth = 0.125 * R; z0.strokeText(txt, w / 2, h * 0.53);
       z0.fillStyle = degradado(z0, 0, h * 0.1, 0, h * 0.9, '#FFFFFF', u.n <= 3 ? '#FF9DB4' : '#FFE66B'); z0.fillText(txt, w / 2, h * 0.53);
     }, 4 * U);
     c.globalAlpha = 1;

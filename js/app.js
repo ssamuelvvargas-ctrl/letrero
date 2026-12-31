@@ -50,7 +50,7 @@
     const s = cuadradas()[clave];
     if (!s || (letraSuelta && p.lineas.length)) return false;
     esMuestra = letraSuelta = cambiando = false;
-    Object.assign(p, { titulo: s.titulo, artista: s.artista, lineas: LT.arreglaLetra(s.lineas, s.artista).lineas, desfase: s.desfase, inicio: 0, pulso: s.pulso || null });
+    Object.assign(p, { titulo: s.titulo, artista: s.artista, lineas: LT.arreglaLetra(s.lineas, s.artista).lineas, desfase: s.desfase, inicio: 0, pulso: s.pulso || null, gConteoEn: -1 });
     olvidaPasos();
     $('titulo').value = p.titulo;
     $('artista').value = p.artista;
@@ -400,7 +400,7 @@
     esMuestra = false;
     const propias = letraSuelta && p.lineas.length ? p.lineas : [];
     letraSuelta = false;
-    Object.assign(p, { titulo: d.titulo || p.titulo && propias.length && p.titulo || '', artista: d.artista || propias.length && p.artista || '', lineas: propias, desfase: 0, inicio: 0, pulso: null });
+    Object.assign(p, { titulo: d.titulo || p.titulo && propias.length && p.titulo || '', artista: d.artista || propias.length && p.artista || '', lineas: propias, desfase: 0, inicio: 0, pulso: null, gConteoEn: -1 });
     cambiando = false;
     olvidaPasos();
     $('titulo').value = p.titulo;
@@ -1883,6 +1883,8 @@
     pulsa($('formato'), p.formato);
     $('zona-red').hidden = p.formato !== '9:16';
     $('red').checked = !!p.red;
+    // un diseño que llena la pantalla trae su propio acomodo
+    $('nota-red').textContent = 'Deja libre lo que tapan sus botones: a la derecha, abajo y arriba.' + (p.red && !LT.esMezcla(p, imagenDe()) ? ' Con este diseño, que llena toda la pantalla, solo se corren las frases.' : '');
     pulsa($('dura'), p.dura);
     pulsa($('calidad'), p.calidad);
     const largo = Math.round(hastaDonde() - p.inicio);
@@ -1978,6 +1980,7 @@
     if (!grabando.conSonido) grabando.m.cerrar();
     grabando = null;
     LT.olvidaPrimero();
+    LT.album.cierraGrandes();
     $('grabando').hidden = true;
     $('grabar').disabled = false;
     ajustar();
@@ -2298,7 +2301,7 @@
         if (musica instanceof LT.Archivo || musica.sonando || !await ponMusica(m, pos)) return;
         analiza(m, x.blob);
         $('nombre-audio').textContent = x.nombre + ', ' + LT.reloj(m.total);
-        if (m.video && !suyas().length && !p.fotos.length) { p.fondo = 'foto'; pintaFondo(); cambia(); olvidaPasos(); }
+        if (m.video && e.p.fondo === 'foto' && !suyas().length && !p.fotos.length) { p.fondo = 'foto'; pintaFondo(); cambia(); olvidaPasos(); }
       }).catch(() => {});
     } else await ponMuestra(!e || !e.p || !p.lineas.length);
     $('titulo').value = p.titulo;

@@ -4,12 +4,14 @@
 (() => {
   const LT = Letrero;
   const { U, lim, mezcla, suave, sale, azar } = LT;
-  const conDedo = matchMedia('(pointer:coarse)').matches, CHICO = 480, GRANDE = conDedo ? 1500 : 1920, CUANTAS = conDedo ? 7 : 12, TV = conDedo ? 3 : 5;
+  const conDedo = matchMedia('(pointer:coarse)').matches, CHICO = 480, TV = conDedo ? 3 : 5;
+  /* Cada foto se abre en dos tamaños: `v` para verla mientras se arma todo y para las tarjetas, y `f` para el fondo del video que se graba. */
+  const TALLA = { v: 1120, f: conDedo ? 1600 : 1920 }, CUANTAS = { v: conDedo ? 8 : 14, f: 4 };
 
   /* ================= Lo que hay ================= */
   /* `banco` guarda cada foto o video por su nombre corto; el proyecto solo lleva la lista: p.fotos = ['k3f9', 'k3fa~1'…].
      Lo que va después de ~ dice si llena la pantalla (1) o sale completa (0). */
-  const A = LT.album = { banco: new Map(), version: 1, faltan: new Set(), alCargar: () => {}, tope: 60, sinGuardar: 0 };
+  const A = LT.album = { banco: new Map(), version: 1, faltan: new Map(), alCargar: () => {}, tope: 60, sinGuardar: 0 };
   let hecha = { clave: '', lista: [] };
   A.lista = p => {
     const clave = (p.fotos || []).join() + '#' + A.version;
@@ -31,10 +33,18 @@
     return { im: b, w: b.width, h: b.height, suelta: () => b.close && b.close() };
   };
   const leeFoto = async f => {
-    const o = await abreImagen(f), cv = encoge(o.im, o.w, o.h, 1920), chico = encoge(cv, cv.width, cv.height, CHICO);
+    const o = await abreImagen(f), cv = encoge(o.im, o.w, o.h, 1920);
+    let chico = encoge(cv, cv.width, cv.height, CHICO), calada = false;
     o.suelta();
+    // una imagen sin fondo (un logo, un sticker) lleva uno claro u oscuro, el que la haga ver mejor
+    if (!/jpe?g|hei[cf]/i.test(f.type)) {
+      const d = chico.getContext('2d').getImageData(0, 0, chico.width, chico.height).data;
+      let a = 0, luz = 0, n = 0;
+      for (let k = 0; k < d.length; k += 44) { a += d[k + 3]; luz += (d[k] * 0.3 + d[k + 1] * 0.59 + d[k + 2] * 0.11) * d[k + 3]; n++; }
+      if ((calada = a < n * 250)) { const g = cv.getContext('2d'); g.globalCompositeOperation = 'destination-over'; g.fillStyle = luz / Math.max(1, a) < 110 ? '#F3F0EA' : '#15101A'; g.fillRect(0, 0, cv.width, cv.height); chico = encoge(cv, cv.width, cv.height, CHICO); }
+    }
     // si ya venía liviana se guarda igual, para no comprimirla dos veces
-    const blob = o.w === cv.width && f.size < 1.5e6 && /jpe?g|webp|png/.test(f.type) ? f : await aBlob(cv, 'image/jpeg', 0.88), r = { tipo: 'foto', blob, w: cv.width, h: cv.height, chico };
+    const blob = !calada && o.w === cv.width && f.size < 1.5e6 && /jpe?g|webp|png/.test(f.type) ? f : await aBlob(cv, 'image/jpeg', 0.88), r = { tipo: 'foto', blob, w: cv.width, h: cv.height, chico };
     cv.width = cv.height = 1;
     return r;
   };
@@ -112,27 +122,29 @@
 
   /* ---------- Las fotos en grande ---------- */
   /* Solo unas pocas a la vez: las que se están viendo y las que siguen. */
-  const abiertas = new Map();
-  const carga = m => m.viene || (m.viene = (async () => {
+  const abiertas = { v: new Map(), f: new Map() };
+  const carga = (m, q) => m['viene' + q] || (m['viene' + q] = (async () => {
+    const l = abiertas[q];
     try {
-      const o = await abreImagen(m.blob), cv = encoge(o.im, o.w, o.h, GRANDE);
+      const o = await abreImagen(m.blob), cv = encoge(o.im, o.w, o.h, TALLA[q]);
       o.suelta();
-      abiertas.set(m.id, cv);
-      while (abiertas.size > CUANTAS) { const [id, x] = abiertas.entries().next().value; abiertas.delete(id); x.width = x.height = 0; }
-    } catch { m.chica = true; } finally { m.viene = null; A.alCargar(); }
+      l.set(m.id, cv);
+      while (l.size > CUANTAS[q]) { const [id, x] = l.entries().next().value; l.delete(id); x.width = x.height = 0; }
+    } catch { m.chica = true; } finally { m['viene' + q] = null; A.alCargar(); }
   })());
-  A.grande = m => {
+  A.grande = (m, q = 'v') => {
     if (m.tipo === 'video' || m.chica) return m.chico;
-    const g = abiertas.get(m.id);
-    if (g) { abiertas.delete(m.id); abiertas.set(m.id, g); return g; }
-    A.faltan.add(m);
-    carga(m);
-    return m.chico;
+    const l = abiertas[q], g = l.get(m.id);
+    if (g) { l.delete(m.id); l.set(m.id, g); return g; }
+    A.faltan.set(m.id + q, [m, q]);
+    carga(m, q);
+    return abiertas.v.get(m.id) || m.chico;
   };
-  A.clave = m => m.id + (abiertas.has(m.id) ? 'G' : 'c');
-  A.adelanta = m => { if (m.tipo === 'foto' && !m.chica && !abiertas.has(m.id)) carga(m); };
+  A.clave = (m, q = 'v') => m.id + (abiertas[q].has(m.id) ? q : abiertas.v.has(m.id) ? 'v' : 'c');
+  A.adelanta = (m, q) => { if (m.tipo === 'foto' && !m.chica && !abiertas[q].has(m.id)) carga(m, q); };
   /* Para armar el video no se deja ninguna a medias. */
-  A.espera = async () => { const l = [...A.faltan]; A.faltan.clear(); if (l.length) await Promise.all(l.map(m => (abiertas.has(m.id) ? null : carga(m)))); return l.length; };
+  A.espera = async () => { const l = [...A.faltan.values()]; A.faltan.clear(); if (l.length) await Promise.all(l.map(([m, q]) => (abiertas[q].has(m.id) ? null : carga(m, q)))); return l.length; };
+  A.cierraGrandes = () => { for (const x of abiertas.f.values()) x.width = x.height = 0; abiertas.f.clear(); };
 
   /* ================= Los videos mientras suena ================= */
   const tele0 = () => { const el = document.createElement('video'); Object.assign(el, { muted: true, playsInline: true, preload: 'auto', className: 'escondido' }); el.setAttribute('playsinline', ''); el.setAttribute('muted', ''); document.body.append(el); return el; };
@@ -193,7 +205,7 @@
 
   /* ================= Cuándo cambia y cómo ================= */
   /* Segundos que dura cada una según la parte de la canción, y con qué cambios entra. */
-  const RITMO = { verso: 2.9, sube: 1.3, coro: 1.2, pausa: 3.6 };
+  const RITMO = { verso: 2.9, coro: 1.2, pausa: 3.6 };
   const PASOS = { verso: ['funde', 'luz', 'funde', 'funde', 'circulo', 'funde', 'luz', 'funde'], sube: ['corte'], coro: ['acerca', 'corte', 'empuja', 'gira', 'corte', 'tiras', 'acerca', 'diagonal'], pausa: ['funde', 'luz'] };
   const DURA = { corte: 0.24, funde: 0.62, luz: 0.8, circulo: 0.55, empuja: 0.26, acerca: 0.3, gira: 0.3, tiras: 0.34, diagonal: 0.3 };
   LT.pasosAlbum = [['', 'Varían'], ['funde', 'Se funden'], ['empuja', 'Se empujan'], ['acerca', 'Se acercan'], ['corte', 'Corte seco']];
@@ -214,7 +226,7 @@
       if (modo === 'linea') { const r = [0]; for (const t of voces) if (t - r[r.length - 1] > 0.45) r.push(t); return r; }
       const r = [0];
       for (let t = 0, k = 0; t < acaba && k < 3000; k++) {
-        const z = zonaEn(t + 0.05), dur = Math.max(0.46, (modo === 'lento' ? 5 : RITMO[z]) * f), borde = bordes.find(b => b > t + 0.3) || acaba;
+        const z = zonaEn(t + 0.05), sb = z === 'sube' && P.subidas.find(x => t + 0.05 >= x.t0 - 0.02 && t < x.t1), dur = Math.max(0.46, (modo === 'lento' ? 5 : sb ? mezcla(2.2, 0.52, lim((t + 0.6 - sb.t0) / (sb.t1 - sb.t0))) : RITMO[z]) * f), borde = bordes.find(b => b > t + 0.3) || acaba;
         let s = t + dur;
         if (g && modo !== 'lento') {
           // un cambio cada 1, 2, 4 u 8 golpes, según lo que quede más cerca
@@ -269,22 +281,25 @@
   A.deLinea = (e, l) => {
     const { lista, plan } = e.album, fotos = lista.filter(x => x.m.tipo === 'foto');
     if (!fotos.length) return deToma(plan.tomas[e.album.j], e);
-    const saca = e.fina ? A.grande : m => m.chico;
+    const saca = m => (e.fina ? A.grande(m) : m.chico);
     const detras = plan.tomas[enPlan(plan, l.t)].m, k = fotos.findIndex(x => x.m === detras);
     return saca(fotos[((k < 0 ? 0 : k) + 1 + (l.n * 2 + 1) % Math.max(1, fotos.length - 1)) % fotos.length].m);
   };
 
   /* ================= Cómo se dibuja ================= */
-  const deToma = (x, e) => (x.m.tipo === 'foto' ? (e.fina || e.teles ? A.grande(x.m) : x.m.chico) : (e.cintas && e.cintas.get(x.j)) || (e.teles ? deTele(x, e.t, e.corre) : x.m.chico));
+  const deToma = (x, e) => (x.m.tipo === 'foto' ? (e.fina ? A.grande(x.m, 'f') : e.teles ? A.grande(x.m) : x.m.chico) : (e.cintas && e.cintas.get(x.j)) || (e.teles ? deTele(x, e.t, e.corre) : x.m.chico));
   const halos = new Map();
   /* La misma foto, muy borrosa, para llenar lo que sobra alrededor. */
-  const halo = (m, W, H) => {
-    const k = m.id + '|' + W + 'x' + H;
+  const halo = (m, W, H, sombra) => {
+    const k = m.id + '|' + W + 'x' + H + sombra;
     let cv = halos.get(k);
     if (!cv) {
       let b = LT.lienzo(W / 16, H / 16);
       LT.cubre(b.getContext('2d'), m.chico, b.width, b.height);
       for (const paso of [40, 26, 14, 8]) { const x = LT.lienzo(W / paso, H / paso), y = x.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(b, 0, 0, x.width, x.height); b = x; }
+      const y = b.getContext('2d');
+      y.fillStyle = `rgba(0,0,0,${sombra})`;
+      y.fillRect(0, 0, b.width, b.height);
       halos.set(k, cv = b);
       if (halos.size > 40) halos.delete(halos.keys().next().value);
     }
@@ -306,9 +321,7 @@
     c.imageSmoothingQuality = e.fina ? 'high' : 'medium';
     if (entera || e.hueco) {
       const k = 1.08 + (e.hondo || 0) * 0.5;
-      if (cine && !e.hueco && im !== x.m.chico) LT.difuso(c, im, -W * k / 2, -H * k / 2, W * k, H * k, W, H); else c.drawImage(halo(x.m, W, H), -W * k / 2, -H * k / 2, W * k, H * k);
-      c.fillStyle = e.hueco ? 'rgba(0,0,0,.16)' : 'rgba(0,0,0,.3)';
-      c.fillRect(-W, -H, 2 * W, 2 * H);
+      if (cine && !e.hueco && im !== x.m.chico) { LT.difuso(c, im, -W * k / 2, -H * k / 2, W * k, H * k, W, H); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(-W, -H, 2 * W, 2 * H); } else c.drawImage(halo(x.m, W, H, e.hueco ? 0.16 : 0.3), -W * k / 2, -H * k / 2, W * k, H * k);
       if (e.hueco) return c.restore();
       const r = Math.min(W / w0, H / h0) * (cine ? 1 : 1.1) * (z - 0.02), a = w0 * r, b = h0 * r;
       for (const m of [2.6, 1.7, 0.8]) { c.fillStyle = 'rgba(0,0,0,.13)'; c.fillRect(-a / 2 - m * U, -b / 2 - m * U, a + 2 * m * U, b + 2 * m * U); }
@@ -360,6 +373,6 @@
     const { plan, j } = e.album, x = plan.tomas[j], u = plan.tomas[j - 1], s = e.t - x.t0;
     if (u && s < x.d) CAMBIOS[x.paso](c, e, lim(s / x.d), x, q => pintaToma(c, e, u, q), q => pintaToma(c, e, x, q)); else pintaToma(c, e, x);
     A.tono(c, e);
-    if (e.teles) { A.cuidaTeles(plan, j, e.t, e.corre); for (const k of [1, 2]) if (plan.tomas[j + k]) A.adelanta(plan.tomas[j + k].m); }
+    if (e.teles) { A.cuidaTeles(plan, j, e.t, e.corre); for (const k of [1, 2]) if (plan.tomas[j + k]) A.adelanta(plan.tomas[j + k].m, e.fina ? 'f' : 'v'); }
   };
 })();

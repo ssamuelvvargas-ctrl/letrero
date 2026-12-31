@@ -213,9 +213,9 @@
     c.shadowColor = 'transparent';
     // las fotos y los videos de la persona van primero; si no hay, la carátula o el video de la canción
     const suyas = p.fondo === 'foto' && !mini ? LT.album.lista(p) : [], una = suyas.length === 1 && suyas[0].m.tipo === 'foto' && !o.hueco ? suyas[0] : null, plan = suyas.length && !una ? LT.album.plan(suyas, listo, o.ritmo, o.total || 0, o.tramo, p, !!o.hueco) : null;
-    const foto = p.fondo !== 'foto' ? null : una ? (o.teles || o.fina ? LT.album.grande(una.m) : una.m.chico) : plan ? suyas[0].m.chico : o.foto || null;
+    const foto = p.fondo !== 'foto' ? null : una ? (o.teles || o.fina ? LT.album.grande(una.m, o.fina ? 'f' : 'v') : una.m.chico) : plan ? suyas[0].m.chico : o.foto || null;
     const base = {
-      W, H, S, p, mini, nivel, foto, fotoId: una ? LT.album.clave(una.m) + (o.teles || o.fina ? '' : 'm') : foto ? o.fotoId || 'f' : '', entera: una && una.llena != null ? !una.llena : null,
+      W, H, S, p, mini, nivel, foto, fotoId: una ? (o.teles || o.fina ? LT.album.clave(una.m, o.fina ? 'f' : 'v') : una.m.id + 'm') : foto ? o.fotoId || 'f' : '', entera: una && una.llena != null ? !una.llena : null,
       album: plan ? { lista: suyas, plan, j: LT.album.en(plan, t) } : null, teles: !!o.teles, corre: !!o.corre, fina: !!o.fina, cintas: o.cintas || null, version: o.version || 0, total: o.total || 0,
       titulo: p.titulo, artista: p.artista, libre: p.lugar !== 'centro' && p.lugar !== 'abajo', letra: listo.letra, marca: `${p.lugar}|${p.letras.join('+')}|${p.tamano}|${p.ajusta !== false}|${W}x${H}|${p.titulo}|${p.artista}`
     };

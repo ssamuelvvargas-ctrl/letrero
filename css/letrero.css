@@ -95,8 +95,8 @@ h1{margin:0;background:var(--aviso-fondo);color:var(--aviso-letra);font:400 clam
 
 /* La cinta de secciones */
 /* La barra que se arrastra para darle más espacio al video o a los controles */
-.tirador{position:absolute;z-index:4;left:50%;top:-20px;width:132px;height:34px;margin-left:-66px;touch-action:none;cursor:ns-resize}
-.tirador::before{content:"";position:absolute;left:50%;top:25px;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:rgba(255,255,255,.62)}
+.tirador{position:absolute;z-index:4;left:50%;top:-25px;width:120px;height:42px;margin-left:-60px;touch-action:none;cursor:ns-resize}
+.tirador::before{content:"";position:absolute;left:50%;top:30px;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:rgba(255,255,255,.62)}
 .mesa{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--mesa)}
 .tiras{background:var(--cinta);display:flex;padding-top:11px}
 .tiras button{flex:1 1 0;display:grid;justify-items:center;align-content:center;gap:2px;min-height:52px;color:#fff;font-weight:600;font-size:clamp(10.5px,2.95vw,12.5px);line-height:1.1;border-radius:0;padding:0}
